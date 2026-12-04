@@ -260,4 +260,22 @@ describe('tema y estado', () => {
     assert.equal(oscuro.theme, 'dark');
     assert.equal(oscuro.hidden, true);
   });
+
+  it('sigue el tema aunque Twitch no cambie de ruta', async () => {
+    await abrir();
+    await page.evaluate(() => document.documentElement.classList.add('tw-root--theme-light'));
+    await page.waitForTimeout(50);
+    const claro = await page.evaluate(() => window.__twpp.shadow.querySelector('.panel').dataset.theme);
+    assert.equal(claro, 'light');
+
+    await page.evaluate(() => {
+      document.documentElement.classList.remove('tw-root--theme-light');
+      document.documentElement.classList.add('tw-root--theme-dark');
+    });
+    await page.waitForTimeout(50);
+    const oscuro = await page.evaluate(() => window.__twpp.shadow.querySelector('.panel').dataset.theme);
+    assert.equal(oscuro, 'dark');
+
+    await page.evaluate(() => document.documentElement.classList.remove('tw-root--theme-dark'));
+  });
 });

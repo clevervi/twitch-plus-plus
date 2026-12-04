@@ -58,6 +58,7 @@ let positionTimer = null;
 let chatObserver = null;
 let menuPolling = false;
 let menuEntryAvailable = false;
+let themeObserver = null;
 
 const NODE = {
   panel: 'panel',
@@ -408,6 +409,7 @@ function build() {
   flashFab();
   scheduleIdle();
 
+  observeTheme();
   attachUserMenu({
     onOpen: () => togglePanel(true),
     onAvailability: setMenuEntryAvailable,
@@ -449,6 +451,17 @@ function cacheRefs() {
 /** El panel sigue el tema de Twitch: no es una isla negra en una página clara. */
 function applyTheme() {
   if (panel) panel.dataset.theme = isDarkTheme() ? 'dark' : 'light';
+}
+
+/** El tema de Twitch puede cambiar sin navegar; el panel debe seguirlo. */
+function observeTheme() {
+  if (themeObserver || typeof MutationObserver !== 'function') return;
+  const root = document.documentElement;
+  if (!root) return;
+  themeObserver = new MutationObserver(() => {
+    if (panel && !panel.hidden) applyTheme();
+  });
+  themeObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
 }
 
 /** Filtra por label y por nombres de ajustes; abre la sección si hay match. */
