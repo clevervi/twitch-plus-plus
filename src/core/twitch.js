@@ -4,10 +4,19 @@ import { select, selectAll } from './selectors.js';
 
 const CDN = 'https://static-cdn.jtvnw.net/previews-ttv';
 const RESERVED = new Set([
-  'directory', 'settings', 'subscriptions', 'inventory', 'wallet', 'drops', 'u', 'downloads',
-  'friends', 'search', 'turbo', 'p', 'store', 'prime', 'signup', 'login', 'videos',
-  'messages', 'popout', 'moderator', 'dashboard',
+  'about', 'activate', 'admin', 'analytics', 'browse', 'clips', 'collections', 'community',
+  'creators', 'dashboard', 'directory', 'downloads', 'drops', 'embed', 'friends', 'inventory',
+  'jobs', 'legal', 'login', 'logout', 'messages', 'moderator', 'oauth', 'p', 'popout', 'prime',
+  'privacy', 'revenue', 'roles', 'schedule', 'search', 'security', 'settings', 'signup', 'store',
+  'subscriptions', 'team', 'teams', 'turbo', 'u', 'unban-requests', 'videos', 'wallet',
 ]);
+
+const ALLOWED_HOSTS = new Set(['www.twitch.tv', 'twitch.tv', 'm.twitch.tv']);
+
+/** `true` solo en las páginas donde el script tiene algo que hacer. */
+export function isTwitchPage(hostname = globalThis.location?.hostname || '') {
+  return ALLOWED_HOSTS.has(String(hostname).toLowerCase());
+}
 
 export function channelFromHref(href) {
   if (!href || !href.startsWith('/') || href.startsWith('//')) return null;
@@ -148,15 +157,91 @@ export function hoverDialog() {
   return null;
 }
 
+let cachedUser = null;
+let cachedUserAt = 0;
+const USER_TTL = 30_000;
+
+/**
+ * Usuario conectado, con varias fuentes.
+ *
+ * El menú de usuario ya no lleva `img[alt]` y su `aria-label` en español es
+ * solo "Menú de usuario": el nombre no está ahí. La fuente fiable es
+ * `localStorage.twilight-user`, que Twitch mantiene con `login` y
+ * `displayName`. El DOM queda como respaldo para cuando la clave no existe o
+ * el navegador la bloquea.
+ */
+export function currentUser() {
+  const now = Date.now();
+  if (cachedUser && now - cachedUserAt < USER_TTL) return cachedUser;
+
+  let login = '';
+  let display = '';
+  let source = '';
+
+  try {
+    const raw = globalThis.localStorage?.getItem('twilight-user');
+    if (raw) {
+      const data = JSON.parse(raw);
+      login = String(data?.login || '').trim();
+      display = String(data?.displayName || data?.display_name || '').trim();
+      if (login || display) source = 'storage';
+    }
+  } catch {
+    /* localStorage bloqueado o JSON inválido: se sigue con el DOM */
+  }
+
+  if (!login && !display) {
+    // No es una feature: que el menú falte no debe degradar su salud.
+    const toggle = select('userMenu', document, { track: false });
+    if (toggle) {
+      const img = qs('img[alt]', toggle);
+      if (img?.alt) {
+        display = img.alt.trim();
+        source = 'dom';
+      }
+      const labelled = toggle.querySelector?.('[data-a-user]');
+      if (!display && labelled) {
+        display = String(labelled.getAttribute('data-a-user') || '').trim();
+        source = 'dom';
+      }
+      const label = toggle.getAttribute('aria-label') || '';
+      const match =
+        label.match(/^(.+?)[''\u2019]s\s+user\s+menu/i) ||
+        label.match(/^User menu\s*[-–]\s*(.+)/i) ||
+        label.match(/^Menú de usuario\s*[-–]\s*(.+)/i) ||
+        label.match(/^Menu utilisateur\s*[-–]\s*(.+)/i) ||
+        label.match(/^Benutzermenü\s*[-–]\s*(.+)/i);
+      if (!display && match) {
+        display = match[1].trim();
+        source = 'dom';
+      }
+    }
+  }
+
+  if (!login && !display) {
+    cachedUser = null;
+    cachedUserAt = now;
+    return null;
+  }
+
+  cachedUser = {
+    login: (login || display).toLowerCase(),
+    display: display || login,
+    source,
+  };
+  cachedUserAt = now;
+  return cachedUser;
+}
+
 /** Nombre de usuario del usuario conectado (para menciones). */
 export function currentUsername() {
-  const toggle = select('userMenu');
-  if (!toggle) return null;
-  const img = qs('img', toggle);
-  if (img && img.alt) return img.alt.trim();
-  const label = toggle.getAttribute('aria-label') || '';
-  const match = label.match(/^(.+?)[''\u2019]s\s+user\s+menu/i) || label.match(/^User menu\s*[-–]\s*(.+)/i);
-  return match ? match[1].trim() : null;
+  return currentUser()?.login || null;
+}
+
+/** Se llama al cambiar de cuenta o de ruta para no arrastrar el nombre anterior. */
+export function resetUserCache() {
+  cachedUser = null;
+  cachedUserAt = 0;
 }
 
 export function usernameOf(message) {

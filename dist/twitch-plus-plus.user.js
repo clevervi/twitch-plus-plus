@@ -10,7 +10,9 @@
 // @downloadURL  https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js
 // @updateURL    https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js
 // @icon         data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%239147ff'/><text x='16' y='23' text-anchor='middle' font-size='20' font-weight='800' fill='%23fff' letter-spacing='-1'>++</text></svg>
-// @match        https://*.twitch.tv/*
+// @match        https://www.twitch.tv/*
+// @match        https://twitch.tv/*
+// @match        https://m.twitch.tv/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -399,6 +401,11 @@ const BASE = {
     '[data-test-selector="chat-scrollable-area__message-container"]',
     '.chat-scrollable-area__message-container',
   ],
+  'chat.root': [
+    '[data-test-selector="chat-room-component-layout"]',
+    '.chat-room-component-layout',
+    '[data-a-target="chat-room-component-layout"]',
+  ],
   'chat.line': ['[data-a-target="chat-line-message"]', '.chat-line__message'],
   'chat.username': ['.chat-line__username', '[data-a-target="chat-message-username"]'],
   'chat.input': [
@@ -409,9 +416,9 @@ const BASE = {
     '.chat-input__textarea [contenteditable="true"]',
     '[data-a-target="chat-input"] textarea',
   ],
-  'sideNav.root': ['[data-a-target="side-nav-bar"]', '.side-nav', '[data-test-selector="side-nav"]'],
-  'sideNav.card': ['[data-a-target="side-nav-card"]', '.side-nav-card'],
-  'sideNav.group': ['[data-a-target="side-nav-bar"] .tw-transition-group', '.side-nav .tw-transition-group', '.side-nav__section'],
+  'sideNav.root': ['.side-nav', '[data-test-selector="side-nav"]', '[data-a-target="side-nav-bar"]'],
+  'sideNav.card': ['.side-nav-card', '[data-a-target="side-nav-card"]'],
+  'sideNav.group': ['.side-nav .tw-transition-group', '.side-nav__section', '[data-a-target="side-nav-bar"] .tw-transition-group'],
   'sideNav.more': [
     '[data-a-target="side-nav-more"]',
     'button[data-a-target="side-nav-show-more-button"]',
@@ -424,13 +431,14 @@ const BASE = {
     'button[aria-label*="more" i]',
   ],
   'sideNav.link': [
-    '[data-a-target="side-nav-link"]',
-    '[data-a-target="side-nav-card-link"]',
+    '.side-nav-card a',
+    'a.side-nav-card',
+    '.side-nav a[href^="/"]',
     'a[data-test-selector="followed-channel"]',
     'a[data-test-selector="recommended-channel"]',
+    '[data-a-target="side-nav-link"]',
+    '[data-a-target="side-nav-card-link"]',
     'a.side-nav-card__link',
-    '.side-nav-card a',
-    '.side-nav a[href^="/"]',
   ],
   'player': ['[data-a-target="video-player"]', '.video-player', '.persistent-player'],
   'topNav': ['[data-a-target="top-nav-container"]', '.top-nav'],
@@ -447,14 +455,15 @@ const BASE = {
   'claimBonus': [
     'button:has([data-test-selector="claimable-bonus-icon"])',
     'button:has(.claimable-bonus__icon)',
-    '[data-a-target="community-points-summary"] button[aria-label*="Bonus" i]',
     '[data-test-selector="community-points-summary"] button[aria-label*="Bonus" i]',
-    '[data-a-target="community-points-summary"] button[aria-label*="bonificación" i]',
     '[data-test-selector="community-points-summary"] button[aria-label*="bonificación" i]',
+    '[data-a-target="community-points-summary"] button[aria-label*="Bonus" i]',
+    '[data-a-target="community-points-summary"] button[aria-label*="bonificación" i]',
     '.claimable-bonus__icon',
     '[data-test-selector="claimable-bonus-icon"]',
   ],
   'pauseChat': [
+    '[data-a-target="chat-pause-menu"]',
     'button[data-a-target="chat-pause-button"]',
     '[data-test-selector="chat-pause-button"]',
     'button[aria-label*="pause chat" i]',
@@ -466,8 +475,30 @@ const BASE = {
   ],
   'upNext': ['[data-a-target="up-next-queue"]', '.up-next-queue', '[data-test-selector="up-next-queue"]', '[class*="up-next-queue"]'],
   'stories': ['[data-a-target="stories-tray"]', '.stories-tray', '[data-test-selector="stories-tray"]', '[class*="stories-tray"]'],
-  'userMenu': ['[data-a-target="user-menu-toggle"]', '[data-a-target="user-menu-button"]'],
+  'userMenu': [
+    '[data-test-selector="user-menu__toggle"]',
+    '[data-a-target="user-menu-toggle"]',
+    '[data-a-target="user-menu-button"]',
+  ],
 };
+
+/**
+ * Claves que pueden faltar sin que nada esté roto: el cofre solo existe cuando
+ * hay bonificación, el botón de pausa solo dentro del menú de ajustes, el menú
+ * de usuario no está si Twitch aún no lo ha montado. `brokenSelectors()` las
+ * ignora para que el diagnóstico no grite por algo normal.
+ */
+const OPTIONAL = new Set([
+  'chat.root',
+  'sideNav.group',
+  'sideNav.more',
+  'claimBonus',
+  'pauseChat',
+  'channelPoints',
+  'upNext',
+  'stories',
+  'userMenu',
+]);
 
 const MAX_CANDIDATES = 8;
 const MAX_LENGTH = 300;
@@ -513,31 +544,41 @@ function degradado(ficha) {
 /**
  * Ordena los candidatos por confianza, no por llegada.
  *
- * 1. Los que ya han acertado, por número de aciertos. Es la prueba de que el
+ * 1. Los que han fallado pero aún no agotan la racha, delante: están a prueba
+ *    y merecen sus tres intentos antes de perder el sitio.
+ * 2. Los que ya han acertado, por número de aciertos. Es la prueba de que el
  *    candidato engancha lo que debe.
- * 2. Los que no tienen historial, en su orden original. Sin datos no se
+ * 3. Los que no tienen historial, en su orden original. Sin datos no se
  *    inventa nada: el comportamiento del primer arranque es idéntico al de
  *    siempre, con los remotos delante.
- * 3. Los que llevan tres fallos seguidos, al final. Siguen probándose, pero
+ * 4. Los que llevan tres fallos seguidos, al final. Siguen probándose, pero
  *    ya no pueden tapar a los que funcionan.
  */
 function ordenar(fichas) {
   const probados = [];
   const nuevos = [];
+  const aPrueba = [];
   const caidos = [];
   fichas.forEach((registro) => {
     if (degradado(registro)) caidos.push(registro);
     else if (registro.aciertos > 0) probados.push(registro);
+    else if (registro.rachaFallos > 0) aPrueba.push(registro);
     else nuevos.push(registro);
   });
   probados.sort((a, b) => b.aciertos - a.aciertos);
-  return [...probados, ...nuevos, ...caidos].map((registro) => registro.selector);
+  // Un candidato que ya falló alguna vez sigue a prueba hasta agotar la racha:
+  // se le dan tres intentos antes de dar por buena la alternativa. Si no, un
+  // fallo transitorio (el DOM aún no estaba montado) lo enterraba para siempre.
+  return [...aPrueba, ...probados, ...nuevos, ...caidos].map((registro) => registro.selector);
 }
 
 function list(key) {
   const entry = state.get(key);
   if (!entry) return [];
-  const todos = entry.remote.concat(entry.local);
+  // El catálogo remoto suele repetir selectores que ya están en local. Sin
+  // deduplicar, el mismo selector se prueba dos veces y acumula el doble de
+  // fallos, así que la salud deja de ser comparable.
+  const todos = [...new Set(entry.remote.concat(entry.local))];
   // `ordenar` trabaja con las fichas, no con las cadenas: el criterio es el
   // historial de cada candidato, que vive en la ficha.
   return ordenar(todos.map((selector) => ficha(key, selector)));
@@ -565,15 +606,17 @@ function candidates(key) {
 
 function select(key, root = document, { track = true } = {}) {
   const candidatos = list(key);
-  for (const selector of candidatos) {
+  for (let i = 0; i < candidatos.length; i += 1) {
+    const selector = candidatos[i];
     try {
       const found = root.querySelector(selector);
       if (found) {
-        if (track) anotar(key, selector, true);
-        // Los que están por detrás cuentan como fallo: no resolvieron, y con
-        // el tiempo un candidato que siempre encaja primero deja de hacerlo.
-        for (const otro of candidatos) {
-          if (otro !== selector && track) anotar(key, otro, false);
+        if (track) {
+          // Solo fallan los candidatos que se han probado ANTES del ganador.
+          // Los de detrás ni siquiera se han consultado: penalizarlos era lo
+          // que marcaba como "degradado" un selector de respaldo válido.
+          for (let j = 0; j < i; j += 1) anotar(key, candidatos[j], false);
+          anotar(key, selector, true);
         }
         return found;
       }
@@ -686,25 +729,35 @@ function snapshot() {
 function selectorReport(root = document) {
   return [...state.keys()].map((key) => {
     const entry = state.get(key);
-    // `ok` significa "resuelve contra este DOM", que es lo que necesita saber
-    // quien lee el informe. Se resuelve con track:false para no contaminar el
-    // historial con una comprobación de diagnóstico.
-    const ok = select(key, root, { track: false }) !== null;
     const porCandidato = list(key).map((selector) => {
       const registro = salud.get(key)?.get(selector);
+      let resuelve = false;
+      try {
+        resuelve = root.querySelector(selector) !== null;
+      } catch {
+        /* selector inválido: no resuelve */
+      }
       return {
         selector,
         remoto: entry.remote.includes(selector),
+        resuelve,
         aciertos: registro?.aciertos ?? 0,
         fallos: registro?.fallos ?? 0,
         degradado: registro ? degradado(registro) : false,
         ultimoAcierto: registro?.ultimoAcierto ?? 0,
       };
     });
-    const elegido = porCandidato.find((c) => c.aciertos > 0 && !c.degradado) || porCandidato[0] || null;
+    // `candidato` es el que resuelve AHORA, no el que más aciertos acumuló en
+    // el pasado. Antes podía señalar un selector que ya no estaba en la página.
+    const elegido =
+      porCandidato.find((c) => c.resuelve) ||
+      porCandidato.find((c) => c.aciertos > 0 && !c.degradado) ||
+      porCandidato[0] ||
+      null;
     return {
       key,
-      ok,
+      ok: porCandidato.some((c) => c.resuelve),
+      optional: OPTIONAL.has(key),
       candidato: elegido?.selector ?? null,
       total: porCandidato.length,
       remoto: entry.remote.length,
@@ -713,8 +766,12 @@ function selectorReport(root = document) {
   });
 }
 
+/**
+ * Claves requeridas que no resuelven. Las opcionales se omiten a propósito:
+ * `claimBonus` ausente no es un fallo, es que no hay bonus que reclamar.
+ */
 function brokenSelectors(root = document) {
-  return selectorReport(root).filter((row) => !row.ok);
+  return selectorReport(root).filter((row) => !row.ok && !row.optional);
 }
 
 /** Claves cuyo candidato ganador es remoto, para ver qué ha cambiado de golpe. */
@@ -2016,7 +2073,7 @@ return {
 /* ---- src/core/probe.js ---- */
 const __m13 = (function () {
 const { trackedErrors: trackedErrors } = __m2;
-const { all: all, applyAll: applyAll, failureCount: failureCount, isActive: isActive, tickAll: tickAll } = __m6;
+const { all: all, apply: apply, applyAll: applyAll, failureCount: failureCount, isActive: isActive, tickAll: tickAll } = __m6;
 const { selectorReport: selectorReport } = __m3;
 const { get: storeGet, set: storeSet } = __m5;
 
@@ -2031,28 +2088,48 @@ const { get: storeGet, set: storeSet } = __m5;
 
 
 
-function probe({ ticks = 2, root = document } = {}) {
+function probe({ ticks = 2, root = document, dryRun = true } = {}) {
   const before = trackedErrors().length;
-  const snapshot = all().map((feature) => [feature.id, !!storeGet(feature.id)]);
+  const lista = all();
+  const snapshot = lista.map((feature) => [feature.id, !!storeGet(feature.id)]);
+  const porId = new Map(lista.map((feature) => [feature.id, feature]));
+  const skipped = new Set();
 
   // La restauración va en un finally: si algo lanza a mitad, el panel se
   // queda con todas las features encendidas y la config del usuario persistida.
   try {
-    for (const [id] of snapshot) storeSet(id, true);
+    for (const [id] of snapshot) {
+      const feature = porId.get(id);
+      // Una feature con efectos reales (pulsar Channel Points, navegar, llamar
+      // a play()) no se enciende durante el diagnóstico: la sonda mediría el
+      // DOM pero también reclamaría el cofre del usuario o lo sacaría del canal.
+      if (dryRun && feature?.sideEffects) {
+        skipped.add(id);
+        if (storeGet(id)) {
+          storeSet(id, false);
+          apply(id);
+        }
+        continue;
+      }
+      storeSet(id, true);
+    }
     applyAll(); // reactivar limpia los contadores de fallos
     for (let i = 0; i < ticks; i += 1) tickAll(Date.now() + i * 60_000, { force: true });
 
-    const features = all().map((feature) => ({
+    const features = lista.map((feature) => ({
       id: feature.id,
       section: feature.section,
       hasTick: !!feature.tick,
-      active: isActive(feature.id),
-      blocked: typeof feature.when === 'function' && !isActive(feature.id),
+      active: !skipped.has(feature.id) && isActive(feature.id),
+      blocked: !skipped.has(feature.id) && typeof feature.when === 'function' && !isActive(feature.id),
+      skipped: skipped.has(feature.id),
       errors: failureCount(feature.id),
     }));
 
     const selectors = selectorReport(root);
+    const requiredSelectors = selectors.filter((row) => !row.optional);
     const errors = trackedErrors().slice(before);
+    const evaluadas = features.filter((feature) => !feature.skipped);
 
     return {
       at: new Date().toISOString(),
@@ -2061,10 +2138,13 @@ function probe({ ticks = 2, root = document } = {}) {
       selectors,
       errors,
       summary: {
-        featuresOk: features.filter((feature) => feature.errors === 0).length,
-        featuresTotal: features.length,
-        selectorsOk: selectors.filter((row) => row.ok).length,
-        selectorsTotal: selectors.length,
+        featuresOk: evaluadas.filter((feature) => feature.errors === 0).length,
+        featuresTotal: evaluadas.length,
+        featuresSkipped: features.length - evaluadas.length,
+        // Los selectores opcionales (cofre, pausa, menú de usuario) no cuentan
+        // como fallo cuando no existen: su ausencia es normal.
+        selectorsOk: requiredSelectors.filter((row) => row.ok).length,
+        selectorsTotal: requiredSelectors.length,
       },
     };
   } finally {
@@ -2088,10 +2168,19 @@ const { select: select, selectAll: selectAll } = __m3;
 
 const CDN = 'https://static-cdn.jtvnw.net/previews-ttv';
 const RESERVED = new Set([
-  'directory', 'settings', 'subscriptions', 'inventory', 'wallet', 'drops', 'u', 'downloads',
-  'friends', 'search', 'turbo', 'p', 'store', 'prime', 'signup', 'login', 'videos',
-  'messages', 'popout', 'moderator', 'dashboard',
+  'about', 'activate', 'admin', 'analytics', 'browse', 'clips', 'collections', 'community',
+  'creators', 'dashboard', 'directory', 'downloads', 'drops', 'embed', 'friends', 'inventory',
+  'jobs', 'legal', 'login', 'logout', 'messages', 'moderator', 'oauth', 'p', 'popout', 'prime',
+  'privacy', 'revenue', 'roles', 'schedule', 'search', 'security', 'settings', 'signup', 'store',
+  'subscriptions', 'team', 'teams', 'turbo', 'u', 'unban-requests', 'videos', 'wallet',
 ]);
+
+const ALLOWED_HOSTS = new Set(['www.twitch.tv', 'twitch.tv', 'm.twitch.tv']);
+
+/** `true` solo en las páginas donde el script tiene algo que hacer. */
+function isTwitchPage(hostname = globalThis.location?.hostname || '') {
+  return ALLOWED_HOSTS.has(String(hostname).toLowerCase());
+}
 
 function channelFromHref(href) {
   if (!href || !href.startsWith('/') || href.startsWith('//')) return null;
@@ -2232,15 +2321,91 @@ function hoverDialog() {
   return null;
 }
 
+let cachedUser = null;
+let cachedUserAt = 0;
+const USER_TTL = 30_000;
+
+/**
+ * Usuario conectado, con varias fuentes.
+ *
+ * El menú de usuario ya no lleva `img[alt]` y su `aria-label` en español es
+ * solo "Menú de usuario": el nombre no está ahí. La fuente fiable es
+ * `localStorage.twilight-user`, que Twitch mantiene con `login` y
+ * `displayName`. El DOM queda como respaldo para cuando la clave no existe o
+ * el navegador la bloquea.
+ */
+function currentUser() {
+  const now = Date.now();
+  if (cachedUser && now - cachedUserAt < USER_TTL) return cachedUser;
+
+  let login = '';
+  let display = '';
+  let source = '';
+
+  try {
+    const raw = globalThis.localStorage?.getItem('twilight-user');
+    if (raw) {
+      const data = JSON.parse(raw);
+      login = String(data?.login || '').trim();
+      display = String(data?.displayName || data?.display_name || '').trim();
+      if (login || display) source = 'storage';
+    }
+  } catch {
+    /* localStorage bloqueado o JSON inválido: se sigue con el DOM */
+  }
+
+  if (!login && !display) {
+    // No es una feature: que el menú falte no debe degradar su salud.
+    const toggle = select('userMenu', document, { track: false });
+    if (toggle) {
+      const img = qs('img[alt]', toggle);
+      if (img?.alt) {
+        display = img.alt.trim();
+        source = 'dom';
+      }
+      const labelled = toggle.querySelector?.('[data-a-user]');
+      if (!display && labelled) {
+        display = String(labelled.getAttribute('data-a-user') || '').trim();
+        source = 'dom';
+      }
+      const label = toggle.getAttribute('aria-label') || '';
+      const match =
+        label.match(/^(.+?)[''\u2019]s\s+user\s+menu/i) ||
+        label.match(/^User menu\s*[-–]\s*(.+)/i) ||
+        label.match(/^Menú de usuario\s*[-–]\s*(.+)/i) ||
+        label.match(/^Menu utilisateur\s*[-–]\s*(.+)/i) ||
+        label.match(/^Benutzermenü\s*[-–]\s*(.+)/i);
+      if (!display && match) {
+        display = match[1].trim();
+        source = 'dom';
+      }
+    }
+  }
+
+  if (!login && !display) {
+    cachedUser = null;
+    cachedUserAt = now;
+    return null;
+  }
+
+  cachedUser = {
+    login: (login || display).toLowerCase(),
+    display: display || login,
+    source,
+  };
+  cachedUserAt = now;
+  return cachedUser;
+}
+
 /** Nombre de usuario del usuario conectado (para menciones). */
 function currentUsername() {
-  const toggle = select('userMenu');
-  if (!toggle) return null;
-  const img = qs('img', toggle);
-  if (img && img.alt) return img.alt.trim();
-  const label = toggle.getAttribute('aria-label') || '';
-  const match = label.match(/^(.+?)[''\u2019]s\s+user\s+menu/i) || label.match(/^User menu\s*[-–]\s*(.+)/i);
-  return match ? match[1].trim() : null;
+  return currentUser()?.login || null;
+}
+
+/** Se llama al cambiar de cuenta o de ruta para no arrastrar el nombre anterior. */
+function resetUserCache() {
+  cachedUser = null;
+  cachedUserAt = 0;
 }
 
 function usernameOf(message) {
@@ -2316,6 +2481,7 @@ function parseViewerText(txt) {
   return Math.round(base * mult);
 }
 return {
+  isTwitchPage: isTwitchPage,
   channelFromHref: channelFromHref,
   isRaidUrl: isRaidUrl,
   channelFromCard: channelFromCard,
@@ -2324,7 +2490,9 @@ return {
   thumbnailUrl: thumbnailUrl,
   isDarkTheme: isDarkTheme,
   hoverDialog: hoverDialog,
+  currentUser: currentUser,
   currentUsername: currentUsername,
+  resetUserCache: resetUserCache,
   usernameOf: usernameOf,
   chatLines: chatLines,
   chatContainer: chatContainer,
@@ -2530,6 +2698,7 @@ const { debounce: debounce, onIdle: onIdle, throttle: throttle } = __m11;
 const { log: log, track: track } = __m2;
 const { contar: contar, registrarTick: registrarTick } = __m10;
 const { tickAll: tickAll } = __m6;
+const { select: select } = __m3;
 const { emit: emit } = __m0;
 
 /**
@@ -2537,6 +2706,7 @@ const { emit: emit } = __m0;
  * Se despierta por eventos (mutaciones, cambio de ruta, visibilidad) y cada
  * feature decide su frecuencia con `interval`. Se detiene con la pestaña oculta.
  */
+
 
 
 
@@ -2585,6 +2755,10 @@ function run() {
   lastRunTime = now;
   running = true;
   try {
+    // Reenganchar en cada latido cubre el caso de que Twitch sustituya una
+    // raíz sin cambiar de ruta. Son tres `querySelector` cada 400 ms, mucho
+    // más barato que el escaneo que hacen las features.
+    attachTargets();
     registrarTick();
     tickAll(now);
     runTasks(now);
@@ -2610,11 +2784,23 @@ let observedTargets = new Set();
 
 function attachTargets() {
   if (!observer || typeof document === 'undefined') return;
+
+  // Las raíces vivas de Twitch no son las que estaban cuando se escribió esto:
+  // `[data-a-target="side-nav-bar"]` y `[data-a-target="chat-room-component-layout"]`
+  // devuelven 0 nodos. Se resuelven por el registro central para que un cambio
+  // de Twitch o del catálogo remoto se arregle en un solo sitio.
+  const chatRoot = select('chat.root', document, { track: false });
   const targets = [
-    document.querySelector('[data-a-target="side-nav-bar"]'),
-    document.querySelector('[data-a-target="video-player"]'),
-    document.querySelector('[data-a-target="chat-room-component-layout"]'),
+    select('sideNav.root', document, { track: false }),
+    chatRoot || select('chat.container', document, { track: false }),
+    select('player', document, { track: false }),
   ].filter(Boolean);
+
+  // Un nodo reemplazado por Twitch deja de estar conectado. Si no se retira,
+  // el Set crece durante toda la sesión y conserva DOM muerto.
+  for (const target of observedTargets) {
+    if (!target.isConnected) observedTargets.delete(target);
+  }
 
   for (const target of targets) {
     if (!observedTargets.has(target)) {
@@ -3103,6 +3289,7 @@ defineFeature({
   label: 'Auto Channel Points',
   section: 'auto',
   default: true,
+  sideEffects: true,
   interval: 1200,
   settings: [
     { key: 'claimDryRun', label: 'Solo detectar (no pulsar)', type: 'bool', default: false },
@@ -3359,6 +3546,7 @@ defineFeature({
   label: 'Reconectar si se corta el directo',
   section: 'auto',
   default: false,
+  sideEffects: true,
   onEnable: arrancar,
   onDisable: parar,
   onRoute: reiniciar,
@@ -4906,6 +5094,7 @@ defineFeature({
   label: 'Volver cuando el canal vuelva a emitir',
   section: 'auto',
   default: false,
+  sideEffects: true,
   interval: 5000,
   tick: comprobar,
   onEnable: arrancar,
@@ -5170,6 +5359,7 @@ defineFeature({
   label: 'No saltar automáticamente a la raid',
   section: 'auto',
   default: false,
+  sideEffects: true,
   onEnable: arrancar,
   onDisable: parar,
   onRoute: enRuta,
@@ -5868,159 +6058,528 @@ return {
 };
 })();
 
-/* ---- src/ui/panel-css.js ---- */
+/* ---- src/ui/menu.js ---- */
 const __m43 = (function () {
+const { log: log } = __m2;
+const { select: select } = __m3;
+const { isTwitchPage: isTwitchPage } = __m14;
+
+/**
+ * Entrada "Twitch++" en el menú de usuario de Twitch.
+ *
+ * Twitch pinta ese menú en un portal fuera del botón, así que no se puede
+ * inyectar hasta que está abierto. Se engancha el clic del botón, se espera a
+ * que aparezca la capa y se inserta un `menuitem` con los tokens nativos.
+ * El FAB queda como respaldo: solo se oculta cuando esta entrada ya existe.
+ */
+
+
+
+
+const ITEM_ATTR = 'data-twpp-menu-entry';
+const STYLE_ID = 'twpp-menu-style';
+const POLL_MS = 120;
+const POLL_MAX_MS = 1500;
+const USER_ROUTES = /\/(settings|subscriptions|wallet|drops|inventory|friends|messages|turbo|prime)(\/|$)/i;
+
+let callbacks = { onOpen: null, onAvailability: null };
+let toggle = null;
+let pollTimer = null;
+let pollUntil = 0;
+let available = false;
+let failed = false;
+let sawMenu = false;
+
+function visible(el) {
+  if (!el || !el.isConnected) return false;
+  try {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  } catch {
+    return false;
+  }
+}
+
+/** El menú que declara el propio botón con `aria-controls`, si existe. */
+function controlledMenu() {
+  const id = toggle?.getAttribute?.('aria-controls');
+  if (!id) return null;
+  const el = document.getElementById(id);
+  if (!el || el === toggle || el.contains(toggle) || !visible(el)) return null;
+  return el;
+}
+
+/** ¿Es el desplegable del usuario y no un menú contextual cualquiera? */
+function looksLikeUserMenu(el) {
+  if (el.matches?.('[data-test-selector*="user-menu"]')) return true;
+  if (el.querySelector?.('[data-test-selector*="user-menu"]')) return true;
+  return [...el.querySelectorAll('a[href]')].some((a) => USER_ROUTES.test(a.getAttribute('href') || ''));
+}
+
+/** El menú cuelga del botón: un menú contextual lejos no es el nuestro. */
+function nearToggle(el) {
+  if (!toggle || typeof toggle.getBoundingClientRect !== 'function') return false;
+  try {
+    const t = toggle.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const dx = Math.max(0, t.left - r.right, r.left - t.right);
+    const dy = Math.max(0, t.top - r.bottom, r.top - t.bottom);
+    return Math.hypot(dx, dy) <= 120;
+  } catch {
+    return false;
+  }
+}
+
+/** La capa principal del menú de usuario, por delante de cualquier submenú. */
+function knownUserMenu() {
+  for (const el of document.querySelectorAll('[data-test-selector="user-menu-dropdown__main-menu"]')) {
+    if (el === toggle || el.contains(toggle) || !visible(el)) continue;
+    if (!el.querySelector('[role="menuitem"], a[href], button')) continue;
+    return el;
+  }
+  return null;
+}
+
+/** El portal del menú: role=menu o los atributos que usa Twitch. */
+function findMenu() {
+  const controlled = controlledMenu();
+  if (controlled) return controlled;
+
+  // Si el usuario abre "Idioma" u otro submenú, el genérico podría inyectar
+  // Twitch++ dentro de él. La capa principal manda mientras siga abierta.
+  const known = knownUserMenu();
+  if (known) return known;
+
+  const candidates = new Set();
+  for (const selector of [
+    '[role="menu"]',
+    '[data-a-target="dropdown-menu"]',
+    '[data-a-target="dropdown-main"]',
+    '[data-test-selector="user-menu__dropdown"]',
+    '[data-test-selector*="user-menu"]',
+  ]) {
+    for (const el of document.querySelectorAll(selector)) {
+      // El toggle y sus ancestros no son el menú: inyectar ahí dejaría la
+      // entrada pegada a la barra superior todo el rato.
+      if (el === toggle || el.contains(toggle)) continue;
+      if (!visible(el)) continue;
+      if (!el.querySelector('[role="menuitem"], a[href], button')) continue;
+      if (!looksLikeUserMenu(el) && !nearToggle(el)) continue;
+      candidates.add(el);
+    }
+  }
+
+  // El menú más pequeño es el que contiene los items, no el contenedor de la
+  // capa completa. Si se inyectara en el grande, la entrada aparecería fuera
+  // del recuadro.
+  return [...candidates].sort((a, b) => {
+    const ra = a.getBoundingClientRect();
+    const rb = b.getBoundingClientRect();
+    return ra.width * ra.height - rb.width * rb.height;
+  })[0] || null;
+}
+
+function ensureStyle() {
+  if (document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = `
+    .twpp-menu-item {
+      display: flex; align-items: center; gap: 8px;
+      width: 100%; margin: 0 0 2px; padding: 6px 10px;
+      border: 0; border-radius: var(--border-radius-medium, 4px);
+      background: transparent; color: var(--color-text-base, #efeff1);
+      font: inherit; font-size: 13px; line-height: 1.4; text-align: left;
+      cursor: pointer;
+    }
+    .twpp-menu-item:hover,
+    .twpp-menu-item:focus-visible {
+      background: var(--color-background-interactable-hover, rgba(83, 83, 95, 0.38));
+      outline: none;
+    }
+    .twpp-menu-mark {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 4px;
+      background: var(--color-background-button-primary-default, #9147ff);
+      color: #fff; font-size: 10px; font-weight: 800; letter-spacing: -0.5px;
+    }
+  `;
+  (document.head || document.documentElement).appendChild(style);
+}
+
+function setAvailable(value) {
+  if (available === value) return;
+  available = value;
+  callbacks.onAvailability?.(value);
+}
+
+/** Un botón que abre un menú, no el perfil de la fixture ni un icono suelto. */
+function isMenuToggle(el) {
+  return !!el && (el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded'));
+}
+
+function closeMenu() {
+  // Se pulsa el propio botón en vez de lanzar un Escape sintético: el panel
+  // escucha Escape en `document` y se cerraría a sí mismo justo después de
+  // abrirse. El clic sobre el toggle es lo que usa Twitch para cerrar la capa.
+  if (toggle?.isConnected) toggle.click();
+}
+
+function inject(menu) {
+  if (menu.querySelector(`[${ITEM_ATTR}]`)) {
+    setAvailable(true);
+    return true;
+  }
+
+  ensureStyle();
+  const item = document.createElement('button');
+  item.type = 'button';
+  item.className = 'twpp-menu-item';
+  item.setAttribute(ITEM_ATTR, '');
+  item.setAttribute('role', 'menuitem');
+  item.innerHTML = '<span class="twpp-menu-mark" aria-hidden="true">++</span><span>Twitch++</span>';
+  item.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    callbacks.onOpen?.();
+  });
+
+  // Se inserta al principio de la capa del menú, no antes del primer botón:
+  // en Twitch ese botón vive anidado varias capas dentro y `insertBefore`
+  // exige que la referencia sea hija directa.
+  try {
+    menu.insertBefore(item, menu.firstChild);
+  } catch {
+    // El menú pudo desmontarse entre la búsqueda y la inserción: se reintenta
+    // en el siguiente sondeo.
+    return false;
+  }
+  log('entrada Twitch++ montada en el menú de usuario');
+  setAvailable(true);
+  return true;
+}
+
+function stopPolling() {
+  clearInterval(pollTimer);
+  pollTimer = null;
+  pollUntil = 0;
+  sawMenu = false;
+}
+
+function tryInject() {
+  const menu = findMenu();
+  if (menu) sawMenu = true;
+  if (menu && inject(menu)) {
+    failed = false;
+    stopPolling();
+    return;
+  }
+  if (Date.now() > pollUntil) {
+    // `stopPolling()` limpia `sawMenu`, así que se decide antes de llamarlo.
+    // El aria-expanded cubre el caso de que Twitch cambie el menú y no
+    // reconozcamos su capa: si dice que está abierto y no inyectamos, el FAB
+    // debe volver para no dejar al usuario sin acceso.
+    const abrio = toggle?.getAttribute?.('aria-expanded') === 'true';
+    const aparecio = sawMenu;
+    stopPolling();
+    if (aparecio || abrio) {
+      failed = true;
+      setAvailable(false);
+    }
+  }
+}
+
+function startPolling() {
+  pollUntil = Date.now() + POLL_MAX_MS;
+  sawMenu = false;
+  tryInject();
+  if (!pollTimer) pollTimer = setInterval(tryInject, POLL_MS);
+}
+
+function onToggleClick() {
+  // El clic puede abrir o cerrar. Se sondea igual: si era cierre, no aparece
+  // ningún menú y `tryInject` no marca la entrada como rota.
+  startPolling();
+}
+
+function bind(next) {
+  if (!next || next === toggle) {
+    if (!next && toggle) {
+      toggle.removeEventListener('click', onToggleClick, true);
+      toggle = null;
+    }
+    return;
+  }
+  if (toggle) toggle.removeEventListener('click', onToggleClick, true);
+  toggle = next;
+  toggle.addEventListener('click', onToggleClick, true);
+}
+
+/** Engancha el botón actual y, si el menú ya está abierto, lo rellena. */
+function ensureUserMenuEntry() {
+  if (!isTwitchPage()) return false;
+  // Sin `track`: este chequeo corre cada pocos segundos y no debe competir con
+  // la salud real de los selectores de las features.
+  bind(select('userMenu', document, { track: false }));
+  if (toggle && !toggle.isConnected) bind(null);
+  if (!toggle) {
+    failed = false;
+    if (available) setAvailable(false);
+    return false;
+  }
+  // Con un botón que abre menú, la entrada es la vía principal: el FAB no debe
+  // esperar a que el menú se abra una vez para desaparecer. Si el botón no
+  // declara menú (la fixture, un icono suelto), el FAB sigue siendo el acceso.
+  if (!failed && !available && isMenuToggle(toggle)) setAvailable(true);
+  if (findMenu()) tryInject();
+  return available;
+}
+
+function attachUserMenu(options = {}) {
+  callbacks = {
+    onOpen: typeof options.onOpen === 'function' ? options.onOpen : null,
+    onAvailability: typeof options.onAvailability === 'function' ? options.onAvailability : null,
+  };
+  ensureUserMenuEntry();
+}
+
+/** Solo para tests: desengancha el botón y olvida el estado. */
+function detachUserMenu() {
+  stopPolling();
+  if (toggle) toggle.removeEventListener('click', onToggleClick, true);
+  toggle = null;
+  available = false;
+  failed = false;
+}
+return {
+  ensureUserMenuEntry: ensureUserMenuEntry,
+  attachUserMenu: attachUserMenu,
+  detachUserMenu: detachUserMenu,
+};
+})();
+
+/* ---- src/ui/panel-css.js ---- */
+const __m44 = (function () {
 const PANEL_CSS = `
   :host { all: initial; }
-  * { box-sizing: border-box; font-family: "Inter","Roobert",-apple-system,"Segoe UI",Roboto,sans-serif; }
-  .wrap { display: flex; flex-direction: column; gap: 10px; }
-  .wrap.open-up { flex-direction: column; }
-  .wrap.open-down { flex-direction: column-reverse; }
-  .wrap.align-right { align-items: flex-end; }
-  .wrap.align-left { align-items: flex-start; }
-  .wrap.open-up .panel { transform-origin: bottom right; }
-  .wrap.open-up.align-left .panel { transform-origin: bottom left; }
-  .wrap.open-down .panel { transform-origin: top right; }
-  .wrap.open-down.align-left .panel { transform-origin: top left; }
-  .toasts {
-    position: absolute; right: 0; bottom: 50px;
-    display: flex; flex-direction: column; gap: 6px;
-    pointer-events: none; z-index: 10; align-items: flex-end;
+  * { box-sizing: border-box; }
+  .wrap {
+    font-family: var(--font-base, "Inter", "Roobert", "Helvetica Neue", Helvetica, Arial, sans-serif);
+    font-size: 13px;
+    line-height: 1.4;
   }
-  .wrap.open-down .toasts { bottom: auto; top: 50px; }
+
+  .toasts {
+    position: fixed; right: 16px; bottom: 16px;
+    display: flex; flex-direction: column; gap: 6px;
+    pointer-events: none; z-index: 3; align-items: flex-end;
+  }
   .toast {
-    background: #9147ff; color: #fff; padding: 8px 12px; border-radius: 6px;
-    font-size: 12.5px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.5);
+    background: var(--color-background-button-primary-default, #9147ff);
+    color: #fff; padding: 8px 12px; border-radius: var(--border-radius-medium, 4px);
+    font-size: 12.5px; font-weight: 600; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
     opacity: 0; transform: translateY(6px);
     transition: opacity .2s ease, transform .2s ease;
   }
   .toast.in { opacity: 1; transform: translateY(0); }
+
   .fab {
     width: 40px; height: 40px; border: none; border-radius: 50%;
     background: #9147ff; color: #fff; font-size: 15px; font-weight: 800;
     letter-spacing: -1px; cursor: pointer; padding: 0;
-    box-shadow: 0 3px 12px rgba(0,0,0,.45);
-    opacity: .6; pointer-events: auto;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .45);
+    opacity: .55; pointer-events: auto;
     transform: scale(1);
     transition: opacity .22s ease, transform .22s ease, background .18s ease;
   }
-  .fab.awake, .fab.reveal { opacity: .8; transform: scale(1.02); }
+  .fab.awake, .fab.reveal { opacity: .75; transform: scale(1.02); }
   .fab.flash { opacity: .9; transform: scale(1.06); }
   .fab.near { opacity: 1; transform: scale(1.08); background: #a970ff; }
   .fab:hover { opacity: 1; transform: scale(1.08); background: #a970ff; }
-  .fab.active { background: #ff5c5c; opacity: .95; }
-  .fab.dragging { cursor: grabbing !important; opacity: .85; transform: scale(1.05); }
+  .fab.active { background: #eb0400; opacity: .95; }
+  .fab.dragging { cursor: grabbing !important; opacity: .9; transform: scale(1.05); }
   .fab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .wrap.has-menu-entry .fab { display: none; }
+
   .panel {
-    --bg: #0e0e10; --panel: #18181b; --surface: #111114; --border: #2a2a2d;
-    --text: #efeff1; --muted: #a2a2ad;
-    --input: #0e0e10; --input-border: #3a3a3d; --switch-off: #3a3a3d;
-    --accent: #9147ff; --accent-hover: #a970ff; --accent-text: #bf94ff;
-    --danger: #ff5c5c; --danger-text: #ff9a9a;
-    --danger-border: rgba(255,92,92,.45); --danger-soft: rgba(255,92,92,.12);
+    --bg: var(--color-background-base, #18181b);
+    --surface: var(--color-background-alt, #26262c);
+    --input: var(--color-background-input, #0e0e10);
+    --border: var(--color-border-base, rgba(83, 83, 95, .48));
+    --text: var(--color-text-base, #efeff1);
+    --muted: var(--color-text-alt-2, #adadb8);
+    --accent: var(--color-background-button-primary-default, #9147ff);
+    --accent-hover: var(--color-background-button-primary-hover, #772ce8);
+    --accent-soft: rgba(145, 71, 255, .16);
+    --danger: #eb0400;
+    --danger-text: #ff9a9a;
+    --danger-border: rgba(235, 4, 0, .45);
+    --danger-soft: rgba(235, 4, 0, .12);
     --warning: #e3b341;
     --remote: #00d4aa;
-    width: 340px; max-height: 80vh; display: flex; flex-direction: column;
-    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
-    box-shadow: 0 12px 34px rgba(0,0,0,.65); overflow: hidden;
-    color: var(--text); font-size: 13.5px; user-select: none;
-  }
-  .panel[data-theme="light"] {
-    --bg: #ffffff; --panel: #f7f7f8; --surface: #fafafa; --border: #d8d8de;
-    --text: #0e0e10; --muted: #53535f;
-    --input: #ffffff; --input-border: #c8c8d0; --switch-off: #c8c8d0;
-    --accent: #9147ff; --accent-hover: #772ce8; --accent-text: #5c16c5;
-    --danger: #c81e1e; --danger-text: #a31212;
-    --danger-border: rgba(200,30,30,.35); --danger-soft: rgba(200,30,30,.08);
-    --warning: #8a6d00;
-    --remote: #007a63;
-    box-shadow: 0 12px 34px rgba(0,0,0,.18);
+    --radius: var(--border-radius-medium, 4px);
+
+    position: fixed;
+    display: flex; flex-direction: column;
+    width: 340px; height: min(640px, calc(100vh - 24px));
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+    color: var(--text);
+    overflow: hidden;
+    user-select: none;
+    z-index: 2;
   }
   .panel[hidden] { display: none; }
-  .head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--border);
-    font-weight: 700; font-size: 13.5px;
+  .panel:not([hidden]) { animation: twpp-panel-in .16s ease-out; }
+  .panel.docked {
+    border-top: 0; border-right: 0; border-bottom: 0;
+    border-radius: 0; box-shadow: none;
   }
-  .head .plus { color: var(--accent-text); }
-  .head-right { display: flex; align-items: center; gap: 8px; }
-  .ver { font-size: 10.5px; font-weight: 400; color: var(--muted); user-select: text; }
+  .panel[data-theme="light"] {
+    --bg: #ffffff;
+    --surface: #f7f7f8;
+    --input: #ffffff;
+    --border: #d8d8de;
+    --text: #0e0e10;
+    --muted: #53535f;
+    --accent: #9147ff;
+    --accent-hover: #772ce8;
+    --accent-soft: rgba(145, 71, 255, .12);
+    --danger: #c81e1e;
+    --danger-text: #a31212;
+    --danger-border: rgba(200, 30, 30, .35);
+    --danger-soft: rgba(200, 30, 30, .08);
+    --warning: #8a6d00;
+    --remote: #007a63;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  }
+
+  .head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 44px; padding: 7px 8px 7px 12px;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+  }
+  .brand { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+  .brand .plus { color: var(--accent); }
+  .head-right { display: flex; align-items: center; gap: 6px; }
+  .ver { font-size: 11px; color: var(--muted); user-select: text; }
   .close {
-    width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px;
-    background: transparent; color: var(--muted); font-size: 18px; line-height: 1;
-    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius);
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
   }
   .close:hover { background: var(--surface); color: var(--text); }
   .close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .toolbar { display: flex; gap: 8px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
+
+  .toolbar {
+    display: flex; gap: 8px; padding: 8px 12px;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+  }
   .search, .preset {
-    background: var(--input); color: var(--text); border: 1px solid var(--input-border);
-    border-radius: 6px; padding: 6px 8px; font-size: 12.5px; outline: none;
+    height: 30px; padding: 0 8px;
+    background: var(--input); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    font: inherit; font-size: 12.5px; outline: none;
   }
   .search { flex: 1; min-width: 0; }
-  .preset { max-width: 130px; }
+  .search::placeholder { color: var(--muted); }
+  .preset { max-width: 132px; }
   .search:focus, .preset:focus { border-color: var(--accent); }
   .search:focus-visible, .preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .body { flex: 1; overflow-y: auto; padding: 2px 14px 10px; }
-  .body::-webkit-scrollbar { width: 8px; }
-  .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-  .section { margin-top: 2px; }
-  .section-title {
-    width: 100%; display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 0 4px; margin: 0; border: 0; background: none;
-    color: var(--accent-text); font: inherit; font-size: 10.5px; font-weight: 700;
-    letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer;
+
+  .body {
+    flex: 1; overflow-y: auto; padding: 2px 8px 12px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
   }
-  .section-title:hover { color: var(--accent-hover); }
-  .section-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
-  .section-title::after { content: "▾"; font-size: 10px; opacity: .7; transition: transform .18s ease; }
-  .section.collapsed .section-title::after { transform: rotate(-90deg); }
+  .body::-webkit-scrollbar { width: 6px; }
+  .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .section { border-bottom: 1px solid var(--border); }
+  .section:last-child { border-bottom: 0; }
+  .section-title {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 6px; margin: 0; border: 0; border-radius: var(--radius);
+    background: none; color: var(--text);
+    font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .section-title:hover { background: var(--surface); }
+  .section-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .section-title::after {
+    content: ""; width: 6px; height: 6px; margin-right: 4px;
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg); opacity: .65;
+    transition: transform .15s ease;
+  }
+  .section.collapsed .section-title::after { transform: rotate(-45deg); }
   .section.collapsed .section-body { display: none; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; color: var(--text); }
+
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 6px; color: var(--text);
+  }
   .row.label { cursor: pointer; }
   .row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .row-title { font-size: 13px; line-height: 1.35; }
-  .row-desc { font-size: 11.5px; line-height: 1.35; color: var(--muted); }
-  .row-note { font-size: 11px; line-height: 1.35; color: var(--warning); user-select: text; }
+  .row-title { font-size: 13px; font-weight: 600; line-height: 1.35; }
+  .row-desc { font-size: 12px; line-height: 1.35; color: var(--muted); }
+  .row-note { font-size: 11.5px; line-height: 1.35; color: var(--warning); user-select: text; }
   .row-note[hidden] { display: none; }
+
   .row input[type="checkbox"] {
-    appearance: none; width: 34px; height: 18px; border-radius: 999px;
-    background: var(--switch-off); position: relative; cursor: pointer; flex: 0 0 auto; margin: 0;
+    appearance: none; width: 35px; height: 20px; border-radius: 10px;
+    background: var(--border); position: relative; cursor: pointer; flex: 0 0 auto; margin: 0;
     transition: background .18s ease;
   }
   .row input[type="checkbox"]::after {
-    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
     border-radius: 50%; background: #fff; transition: transform .18s ease;
   }
   .row input[type="checkbox"]:checked { background: var(--accent); }
-  .row input[type="checkbox"]:checked::after { transform: translateX(16px); }
+  .row input[type="checkbox"]:checked::after { transform: translateX(15px); }
   .row input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   .settings {
-    padding: 0 0 8px 10px; margin-left: 2px; border-left: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 5px;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 0 6px 10px 14px; margin-left: 4px;
+    border-left: 2px solid var(--border);
   }
   .settings[hidden] { display: none; }
   .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .setting > span { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
   .setting input[type="text"], .setting input[type="number"], .setting select {
-    flex: 1; min-width: 0; max-width: 170px; padding: 5px 6px;
-    background: var(--input); color: var(--text); border: 1px solid var(--input-border);
-    border-radius: 5px; font-size: 12px; outline: none;
+    flex: 1; min-width: 0; max-width: 170px; height: 28px; padding: 0 6px;
+    background: var(--input); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    font: inherit; font-size: 12px; outline: none;
   }
   .setting input:focus, .setting select:focus { border-color: var(--accent); }
   .setting input:focus-visible, .setting select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .setting .check { margin: 0; }
+
   .kb-input {
-    width: 96px; padding: 4px 6px; background: var(--input); color: var(--text);
-    border: 1px solid var(--input-border); border-radius: 4px; font-size: 11px;
-    font-family: ui-monospace, Menlo, monospace; outline: none; text-align: center;
+    width: 96px; height: 26px; padding: 0 6px;
+    background: var(--input); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    font-size: 11px; font-family: ui-monospace, Menlo, monospace; outline: none; text-align: center;
   }
   .kb-input:focus { border-color: var(--accent); }
   .kb-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
   .badge-remote {
     font-size: 9px; color: var(--remote); border: 1px solid var(--remote);
-    border-radius: 3px; padding: 0 3px; margin-left: 4px;
+    border-radius: 3px; padding: 0 3px; margin-left: 4px; vertical-align: 1px;
   }
+
+  .catalog-note {
+    padding: 2px 6px 8px; font-size: 11.5px; line-height: 1.4;
+    color: var(--warning); user-select: text;
+  }
+  .catalog-note[hidden] { display: none; }
+
   .advanced-actions {
     display: flex; flex-direction: column; gap: 6px;
     margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
@@ -6029,32 +6588,45 @@ const PANEL_CSS = `
     font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     color: var(--muted); margin-bottom: 2px;
   }
-  .actions { padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--border); }
+
+  .actions { padding: 8px 12px; background: var(--bg); border-top: 1px solid var(--border); }
   .action-btn {
-    width: 100%; padding: 9px 10px; border: 1px solid var(--input-border); border-radius: 6px;
-    background: var(--panel); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    width: 100%; height: 32px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--color-background-button-secondary-default, rgba(83, 83, 95, .38));
+    color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
     transition: background .15s ease, border-color .15s ease;
   }
-  .action-btn:hover { background: var(--surface); border-color: var(--accent); }
+  .action-btn:hover { background: var(--color-background-button-secondary-hover, rgba(83, 83, 95, .48)); }
   .action-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .action-btn:disabled { opacity: .5; cursor: default; }
-  .action-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .action-btn.primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
   .action-btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   .action-btn.primary.on { background: var(--danger); border-color: var(--danger); color: #fff; }
   .action-btn.danger { color: var(--danger-text); border-color: var(--danger-border); }
   .action-btn.danger:hover { background: var(--danger-soft); border-color: var(--danger); }
-  .foot {
-    padding: 7px 12px; background: var(--panel); border-top: 1px solid var(--border);
-    font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; user-select: text;
-  }
-  .foot #active { color: var(--text); font-weight: 600; }
+
   .note {
     padding: 0 12px 8px; font-size: 11.5px; line-height: 1.45;
     color: var(--muted); background: var(--surface); user-select: text;
   }
   .note[hidden] { display: none; }
+
+  .foot {
+    padding: 7px 12px; background: var(--bg); border-top: 1px solid var(--border);
+    font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; user-select: text;
+  }
+  .foot #active { color: var(--text); font-weight: 600; }
+
+  @keyframes twpp-panel-in {
+    from { opacity: 0; transform: translateX(12px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .fab, .toast, .section-title::after { transition: none; }
+    .fab, .toast, .section-title::after, .panel { transition: none; animation: none; }
   }
 `;
 return {
@@ -6063,7 +6635,7 @@ return {
 })();
 
 /* ---- src/ui/presets.js ---- */
-const __m44 = (function () {
+const __m45 = (function () {
 /** Presets: un clic y la config queda como quieres. */
 const PRESETS = {
   minimal: ['darkMode', 'cleanMode', 'autoClaim'],
@@ -6117,26 +6689,37 @@ return {
 })();
 
 /* ---- src/ui/panel.js ---- */
-const __m45 = (function () {
+const __m46 = (function () {
 const { on: onBus } = __m0;
 const { setDebug: setDebug, trackedErrors: trackedErrors } = __m2;
 const { all: allFeatures, apply: apply, applyAll: applyAll, disableAll: disableAll, SECTIONS: SECTIONS, statuses: statuses } = __m6;
 const { report: report } = __m15;
-const { brokenSelectors: brokenSelectors, selectorReport: selectorReport } = __m3;
+const { brokenSelectors: brokenSelectors, select: select, selectorReport: selectorReport } = __m3;
 const { declare: declare, exportJSON: exportJSON, get: get, importJSON: importJSON, reset: resetStore, set: set, setMany: setMany } = __m5;
 const { list: keybindList, setCombo: setCombo } = __m12;
 const { setHost: setToastHost, show: toast } = __m18;
 const { refresh: refreshCatalog, status: catalogStatus } = __m9;
 const { check: checkUpdate, install: installUpdate, shouldCheck: shouldCheck } = __m19;
+const { every: every } = __m17;
 const { ChatPause: ChatPause } = __m20;
 const { estaEnDirecto: estaEnDirecto } = __m35;
 const { VERSION: VERSION } = __m8;
 const { currentUsername: currentUsername, isDarkTheme: isDarkTheme } = __m14;
 const { describe: describe } = __m42;
-const { PANEL_CSS: PANEL_CSS } = __m43;
-const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m44;
+const { attachUserMenu: attachUserMenu, ensureUserMenuEntry: ensureUserMenuEntry } = __m43;
+const { PANEL_CSS: PANEL_CSS } = __m44;
+const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m45;
 
-/** Panel de control en shadow DOM (sin colisiones con el CSS de Twitch). */
+/**
+ * Panel de control acoplado a Twitch.
+ *
+ * Se monta en shadow DOM para no chocar con el CSS de la página, pero se
+ * posiciona sobre la columna del chat (no encima del vídeo) y usa los tokens
+ * nativos de Twitch. La entrada principal es el menú de usuario; el FAB queda
+ * como respaldo cuando esa entrada no se puede montar.
+ */
+
+
 
 
 
@@ -6156,6 +6739,15 @@ const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m44;
 
 
 const FAB_SIZE = 40;
+const DEFAULT_SECTION = 'quick';
+const QUICK_FEATURES = [
+  'darkMode',
+  'cleanMode',
+  'hideExtensions',
+  'autoClaim',
+  'chatSearch',
+  'sidebarThumbnailPreview',
+];
 
 declare('fabRight', 'number', 14);
 declare('fabBottom', 'number', 88);
@@ -6173,7 +6765,11 @@ let cachedFabX = 0;
 let cachedFabY = 0;
 let fabState = 'idle';
 let refs = null;
-let seccionAbierta = 'visual';
+let seccionAbierta = DEFAULT_SECTION;
+let positionTimer = null;
+let chatObserver = null;
+let menuPolling = false;
+let menuEntryAvailable = false;
 
 const NODE = {
   panel: 'panel',
@@ -6241,10 +6837,10 @@ function settingHtml(feature) {
 
 function featureRow(feature) {
   const tag = feature.remote ? '<span class="badge-remote">repo</span>' : '';
-  const search = [feature.label, ...(feature.settings || []).map((setting) => setting.label)]
+  const desc = describe(feature.id);
+  const search = [feature.label, desc, ...(feature.settings || []).map((setting) => setting.label)]
     .join(' ')
     .toLowerCase();
-  const desc = describe(feature.id);
   return `<div class="feature" data-feature="${feature.id}" data-search="${escapeHtml(search)}">
     <label class="row label">
       <span class="row-text">
@@ -6265,45 +6861,67 @@ function keybindRow(entry) {
   </label>`;
 }
 
-function sectionsHtml() {
+function quickFeatures() {
+  const byId = new Map(allFeatures().map((feature) => [feature.id, feature]));
+  return QUICK_FEATURES.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function advancedHtml() {
   const keys = keybindList();
-  const html = SECTIONS.map((section) => {
-    const features = allFeatures().filter((feature) => feature.section === section.id);
-    const body =
-      section.id === 'advanced'
-        ? `
-          <label class="row" data-search="catálogo remoto repo">
-            <span>Catálogo remoto del repo</span>
-            <input type="checkbox" data-key="catalog">
-          </label>
-          <label class="row" data-search="comprobar actualizaciones">
-            <span>Comprobar actualizaciones</span>
-            <input type="checkbox" data-key="autoUpdate">
-          </label>
-          <label class="row" data-search="depurar depuración debug">
-            <span>Modo depuración</span>
-            <input type="checkbox" data-key="debug">
-          </label>
-          ${keys.map(keybindRow).join('')}
-          <div class="advanced-actions">
-            <div class="advanced-title">Mantenimiento</div>
-            <button class="action-btn" data-action="update" type="button">Buscar actualización</button>
-            <button class="action-btn" data-action="catalog" type="button">Recargar catálogo</button>
-            <button class="action-btn" data-action="export" type="button">Exportar</button>
-            <button class="action-btn" data-action="import" type="button">Importar</button>
-            <button class="action-btn" data-action="connectivity" type="button">Comprobar conexión</button>
-            <button class="action-btn" data-action="diagnostics" type="button">Diagnóstico</button>
-            <button class="action-btn" data-action="disableAll" type="button">Desactivar todas</button>
-            <button class="action-btn danger" data-action="reset" type="button">Reset</button>
-          </div>`
-        : features.map(featureRow).join('');
-    const open = section.id === seccionAbierta;
-    return `<div class="section${open ? '' : ' collapsed'}" data-section="${section.id}">
-      <button class="section-title" type="button" aria-expanded="${open}">${escapeHtml(section.title)}</button>
-      <div class="section-body">${body}</div>
+  return `
+    <label class="row" data-search="catálogo remoto repo">
+      <span>Catálogo remoto del repo</span>
+      <input type="checkbox" data-key="catalog">
+    </label>
+    <div class="catalog-note" data-catalog-note hidden></div>
+    <label class="row" data-search="comprobar actualizaciones">
+      <span>Comprobar actualizaciones</span>
+      <input type="checkbox" data-key="autoUpdate">
+    </label>
+    <label class="row" data-search="depurar depuración debug">
+      <span>Modo depuración</span>
+      <input type="checkbox" data-key="debug">
+    </label>
+    ${keys.map(keybindRow).join('')}
+    <div class="advanced-actions">
+      <div class="advanced-title">Mantenimiento</div>
+      <button class="action-btn" data-action="update" type="button">Buscar actualización</button>
+      <button class="action-btn" data-action="catalog" type="button">Recargar catálogo</button>
+      <button class="action-btn" data-action="export" type="button">Exportar</button>
+      <button class="action-btn" data-action="import" type="button">Importar</button>
+      <button class="action-btn" data-action="connectivity" type="button">Comprobar conexión</button>
+      <button class="action-btn" data-action="diagnostics" type="button">Diagnóstico</button>
+      <button class="action-btn" data-action="disableAll" type="button">Desactivar todas</button>
+      <button class="action-btn danger" data-action="reset" type="button">Reset</button>
     </div>`;
-  }).join('');
-  return html;
+}
+
+function sectionBody(section) {
+  if (section.id === 'advanced') return advancedHtml();
+  if (section.id === 'quick') return quickFeatures().map(featureRow).join('');
+  return allFeatures()
+    .filter((feature) => feature.section === section.id && !QUICK_FEATURES.includes(feature.id))
+    .map(featureRow)
+    .join('');
+}
+
+function sectionsHtml() {
+  const order = [
+    { id: 'quick', title: 'Ajustes rápidos' },
+    ...SECTIONS.filter((section) => section.id !== 'advanced'),
+    ...SECTIONS.filter((section) => section.id === 'advanced'),
+  ];
+  return order
+    .map((section) => {
+      const body = sectionBody(section);
+      if (!body) return '';
+      const open = section.id === seccionAbierta;
+      return `<div class="section${open ? '' : ' collapsed'}" data-section="${section.id}">
+        <button class="section-title" type="button" aria-expanded="${open}">${escapeHtml(section.title)}</button>
+        <div class="section-body">${body}</div>
+      </div>`;
+    })
+    .join('');
 }
 
 /**
@@ -6364,11 +6982,88 @@ function applyPlacement(right, bottom) {
     host.style.right = `${pos.right}px`;
     host.style.left = 'auto';
   }
+}
 
-  if (panel) {
-    const availH = isTop ? (pos.bottom - FAB_SIZE - 10) : (winH - pos.bottom - FAB_SIZE - 10);
-    panel.style.maxHeight = `${Math.max(220, Math.min(650, availH))}px`;
+/** Rectángulo del chat donde se acopla el panel. */
+function chatRect() {
+  const root =
+    select('chat.root', document, { track: false }) ||
+    select('chat.container', document, { track: false });
+  if (!root || typeof root.getBoundingClientRect !== 'function') return null;
+  try {
+    const rect = root.getBoundingClientRect();
+    if (!rect || rect.width < 280 || rect.height < 200) return null;
+    return rect;
+  } catch {
+    return null;
   }
+}
+
+/**
+ * Coloca el panel sobre la columna del chat. Si no hay chat (portada, página
+ * de ajustes, móvil sin chat montado) cae a un panel flotante a la derecha.
+ */
+function positionPanel() {
+  if (!panel || panel.hidden) return;
+  const winW = (typeof window !== 'undefined' ? window.innerWidth : 1200) || 1200;
+  const winH = (typeof window !== 'undefined' ? window.innerHeight : 800) || 800;
+  const rect = chatRect();
+  const docked = !!rect;
+
+  panel.classList.toggle('docked', docked);
+
+  if (rect) {
+    const top = Math.max(0, Math.round(rect.top));
+    const right = Math.max(0, Math.round(winW - rect.right));
+    const width = Math.min(Math.round(rect.width), Math.max(280, winW - 8));
+    const height = Math.min(Math.round(rect.height), Math.max(240, winH - top - 8));
+    panel.style.top = `${top}px`;
+    panel.style.right = `${right}px`;
+    panel.style.bottom = 'auto';
+    panel.style.left = 'auto';
+    panel.style.width = `${width}px`;
+    panel.style.height = `${Math.max(240, height)}px`;
+    return;
+  }
+
+  const width = Math.min(360, Math.max(280, winW - 24));
+  const height = Math.min(640, Math.max(320, winH - 48));
+  panel.style.top = `${Math.max(8, Math.round((winH - height) / 2))}px`;
+  panel.style.right = '12px';
+  panel.style.bottom = 'auto';
+  panel.style.left = 'auto';
+  panel.style.width = `${width}px`;
+  panel.style.height = `${height}px`;
+}
+
+function schedulePosition() {
+  if (positionTimer) return;
+  const run = () => {
+    positionTimer = null;
+    positionPanel();
+  };
+  if (typeof requestAnimationFrame === 'function') positionTimer = requestAnimationFrame(run);
+  else positionTimer = setTimeout(run, 16);
+}
+
+function observeChat() {
+  if (typeof ResizeObserver !== 'function' || chatObserver) return;
+  const root =
+    select('chat.root', document, { track: false }) ||
+    select('chat.container', document, { track: false });
+  if (!root) return;
+  chatObserver = new ResizeObserver(schedulePosition);
+  chatObserver.observe(root);
+}
+
+function unobserveChat() {
+  chatObserver?.disconnect();
+  chatObserver = null;
+}
+
+function refreshChatObserver() {
+  unobserveChat();
+  observeChat();
 }
 
 function build() {
@@ -6380,16 +7075,20 @@ function build() {
   shadow.innerHTML = `<style>${PANEL_CSS}</style>
     <div class="wrap">
       <div class="toasts" id="toasts" aria-live="polite"></div>
-      <section class="panel" id="panel" role="dialog" aria-label="Panel de Twitch++" hidden>
+      <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
         <header class="head">
-          <span class="brand">Twitch<span class="plus">++</span></span>
+          <span class="brand" id="panel-title">Twitch<span class="plus">++</span></span>
           <span class="head-right">
             <span class="ver">v${VERSION}</span>
-            <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">×</button>
+            <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </button>
           </span>
         </header>
         <div class="toolbar">
-          <input class="search" id="search" type="search" placeholder="Buscar…" spellcheck="false" autocomplete="off" aria-label="Buscar ajustes">
+          <input class="search" id="search" type="search" placeholder="Buscar ajustes" spellcheck="false" autocomplete="off" aria-label="Buscar ajustes">
           <select class="preset" id="preset" aria-label="Preset">
             ${Object.entries(PRESET_LABELS)
               .map(([id, label]) => `<option value="${id}">${label}</option>`)
@@ -6401,7 +7100,7 @@ function build() {
         <div class="actions">
           <button class="action-btn primary" id="pause" data-action="pause" type="button">Pausar chat</button>
         </div>
-        <footer class="foot"><span id="active"></span> · Alt+Shift+T panel · Esc cierra</footer>
+        <footer class="foot"><span id="active"></span> · Alt+Shift+T · Esc cierra</footer>
       </section>
       <button class="fab" id="fab" type="button" title="Twitch++" aria-label="Abrir panel de Twitch++" aria-expanded="false" aria-controls="panel">++</button>
     </div>`;
@@ -6420,6 +7119,18 @@ function build() {
   sync();
   flashFab();
   scheduleIdle();
+
+  attachUserMenu({
+    onOpen: () => togglePanel(true),
+    onAvailability: setMenuEntryAvailable,
+  });
+  // Twitch puede reemplazar el botón de usuario sin cambiar de ruta. Un
+  // chequeo periódico barato reengancha el listener y, si el menú está
+  // abierto, vuelve a insertar la entrada.
+  if (!menuPolling) {
+    menuPolling = true;
+    every(3000, ensureUserMenuEntry);
+  }
 }
 
 /** Referencias estables para que `sync()` no recorra el shadow DOM en cada ruta. */
@@ -6502,6 +7213,35 @@ function readSetting(input) {
   set(setting.key, value);
 }
 
+/** Mantiene el foco dentro del panel mientras está abierto. */
+function trapFocus(event) {
+  if (event.key !== 'Tab' || !panel || panel.hidden) return;
+  const focusables = [...panel.querySelectorAll('button, input, select, textarea, a[href]')].filter(
+    (el) =>
+      !el.disabled &&
+      !el.hidden &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      typeof el.getClientRects === 'function' &&
+      el.getClientRects().length > 0,
+  );
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = shadow.activeElement || document.activeElement;
+  if (!panel.contains(active)) {
+    event.preventDefault();
+    first.focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function bind() {
   // --- FAB draggable: distingue click (toggle panel) de drag (mover) ---
   let dragFlag = false;
@@ -6557,6 +7297,7 @@ function bind() {
       'resize',
       () => {
         applyPlacement(get('fabRight'), get('fabBottom'));
+        schedulePosition();
       },
       { passive: true },
     );
@@ -6639,6 +7380,7 @@ function bind() {
     }
   };
   shadow.addEventListener('keydown', onEscape);
+  shadow.addEventListener('keydown', trapFocus);
   document.addEventListener('keydown', onEscape);
 
   fab.addEventListener('click', () => {
@@ -6718,7 +7460,13 @@ function bind() {
 
   node('preset').addEventListener('change', (event) => applyPreset(event.target.value));
 
-  onBus('route', () => sync());
+  onBus('route', () => {
+    sync();
+    if (panel && !panel.hidden) {
+      refreshChatObserver();
+      schedulePosition();
+    }
+  });
   onBus('chatPause:change', () => sync());
   onBus('catalog:updated', () => {
     // El catálogo pudo añadir features: se redibuja sin perder scroll ni filtro.
@@ -6727,6 +7475,7 @@ function bind() {
     body.innerHTML = sectionsHtml();
     body.scrollTop = scroll;
     cacheRefs();
+    renderCatalogNote();
     applySearch();
     sync();
   });
@@ -6762,10 +7511,7 @@ function flashFab() {
   if (get('hasSeenFab')) return;
   set('hasSeenFab', true);
   fab.classList.add('flash');
-  setTimeout(() => {
-    if (panel && !panel.hidden) return;
-    fab.classList.remove('flash');
-  }, 2500);
+  setTimeout(() => fab.classList.remove('flash'), 2500);
 }
 
 function isOpen() {
@@ -6781,19 +7527,30 @@ function togglePanel(force) {
   if (open) {
     prevFocus = document.activeElement;
     applyTheme();
-    applyPlacement(get('fabRight'), get('fabBottom'));
+    sync();
+    positionPanel();
+    observeChat();
     fab.classList.add('awake');
     clearTimeout(idleTimer);
-    sync();
     setTimeout(() => {
       const search = node('search');
       if (search && typeof search.focus === 'function') search.focus();
     }, 0);
   } else {
+    unobserveChat();
     scheduleIdle();
-    if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+    // Al abrir desde el menú, el foco estaba en la entrada, que Twitch retira
+    // al cerrar la capa. En ese caso se devuelve al botón de usuario; si el
+    // acceso era el FAB, se devuelve al FAB.
+    const destino =
+      prevFocus && prevFocus.isConnected
+        ? prevFocus
+        : menuEntryAvailable
+          ? select('userMenu', document, { track: false })
+          : fab;
+    if (destino && typeof destino.focus === 'function') {
       try {
-        prevFocus.focus();
+        destino.focus();
       } catch {
         /* ignore */
       }
@@ -6801,6 +7558,20 @@ function togglePanel(force) {
     prevFocus = null;
   }
   return open;
+}
+
+/** El FAB deja de ser necesario cuando la entrada del menú ya está montada. */
+function setMenuEntryAvailable(available) {
+  menuEntryAvailable = !!available;
+  if (!shadow) return;
+  const wrap = shadow.querySelector('.wrap');
+  if (!wrap) return;
+  wrap.classList.toggle('has-menu-entry', !!available);
+  if (fab) {
+    fab.tabIndex = available ? -1 : 0;
+    if (available) fab.setAttribute('aria-hidden', 'true');
+    else fab.removeAttribute('aria-hidden');
+  }
 }
 
 function sync() {
@@ -6846,8 +7617,10 @@ function sync() {
     refs.pause.textContent = ChatPause.isActive() ? 'Reanudar chat' : 'Pausar chat';
     refs.pause.classList.toggle('on', ChatPause.isActive());
   }
-  fab.classList.toggle('active', ChatPause.isActive());
-  fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+  if (fab) {
+    fab.classList.toggle('active', ChatPause.isActive());
+    fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+  }
   if (refs?.active) {
     const active = list.filter((feature) => feature.active).length;
     refs.active.textContent = `${active}/${list.length} activas`;
@@ -6883,12 +7656,11 @@ async function runCatalogRefresh() {
 }
 
 function renderCatalogNote() {
-  const info = catalogStatus();
-  if (!get('catalog')) return setNote('');
-  if (info.error) {
-    return setNote('No se pudo leer el catálogo remoto; se usan los selectores locales. El detalle está en Diagnóstico.');
-  }
-  setNote('');
+  const el = shadow?.querySelector('[data-catalog-note]');
+  if (!el) return;
+  const mostrar = !!get('catalog') && !!catalogStatus().error;
+  el.textContent = mostrar ? 'No se pudo leer el catálogo remoto; se usan los selectores locales.' : '';
+  el.hidden = !mostrar;
 }
 
 function runExport() {
@@ -6933,11 +7705,12 @@ async function runConnectivityCheck() {
   const online = navigator.onLine !== false;
   const brave = Boolean(navigator.brave);
   const login = currentUsername() || '';
-  const resumen = `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`;
-  setNote(resumen);
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(`${resumen}\n\n${report()}`).catch(() => {});
-  }
+  // El informe ya no se copia solo: era una sorpresa desagradable para quien
+  // únicamente quería saber si la conexión funcionaba. Para copiarlo está el
+  // botón Diagnóstico, que sí lo dice.
+  setNote(
+    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`,
+  );
   toast(gql && twitch ? 'Conexión correcta' : 'Hay fallos de conexión');
   if (button) button.disabled = false;
 }
@@ -6981,19 +7754,21 @@ const UI = {
   togglePanel,
   isOpen,
   renderCatalogNote,
+  setMenuEntryAvailable,
   checkOnStartup: shouldCheck,
 };
 return {
   clampPlacement: clampPlacement,
   isOpen: isOpen,
   togglePanel: togglePanel,
+  setMenuEntryAvailable: setMenuEntryAvailable,
   sync: sync,
   UI: UI,
 };
 })();
 
 /* ---- src/app.js ---- */
-const __m46 = (function () {
+const __m47 = (function () {
 const { on: onBus } = __m0;
 const { refresh: refreshCatalog, status: catalogStatus, warm: warmCatalog } = __m9;
 const { onIdle: onIdle, ready: ready } = __m11;
@@ -7012,8 +7787,9 @@ const { rebuild: rebuildStyles } = __m7;
 const { show: toast } = __m18;
 const { check: checkUpdate, shouldCheck: shouldCheck } = __m19;
 const { VERSION: VERSION } = __m8;
+const { isTwitchPage: isTwitchPage, resetUserCache: resetUserCache } = __m14;
 const { ChatPause: ChatPause } = __m20;
-const { UI: UI } = __m45;
+const { UI: UI } = __m46;
 
 /**
  * Arranque y API de diagnóstico.
@@ -7021,6 +7797,7 @@ const { UI: UI } = __m45;
  * Orden: catálogo cacheado (sin red) → estilos → features → atajos → router →
  * scheduler → UI → tareas de red (catálogo + comprobación de actualización).
  */
+
 
 
 
@@ -7082,7 +7859,7 @@ function runAction(id) {
 async function networkTasks() {
   // Fuera de twitch.tv (p.ej. la sonda de probe.html) no hay nada que buscar y
   // un catálogo remoto contaminaría la medición.
-  if (!/(^|\.)twitch\.tv$/i.test(location.hostname)) return;
+  if (!isTwitchPage()) return;
   try {
     await refreshCatalog();
   } catch {
@@ -7113,6 +7890,13 @@ const bootReport = {
 };
 
 function start() {
+  // El @match ya limita el script a Twitch, pero un @match antiguo o una
+  // inyección manual no deben ejecutarlo en cualquier subdominio de la CDN.
+  // Se deja pasar about:/file: para que probe.html pueda seguir midiendo.
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !isTwitchPage(location.hostname)) {
+    return;
+  }
+
   bootReport.startedAt = Date.now();
   if (typeof performance !== 'undefined' && performance.mark) {
     try {
@@ -7203,6 +7987,7 @@ function bootStyles() {
   startRouter();
 
   onBus('route', (route) => {
+    resetUserCache();
     onRouteAll(route);
     ChatPause.ensure();
     scheduleRoute();
@@ -7263,7 +8048,7 @@ return {
 })();
 
 /* ---- src/core/bridge.js ---- */
-const __m47 = (function () {
+const __m48 = (function () {
 const { log: log } = __m2;
 
 /**
@@ -7379,9 +8164,9 @@ return {
 })();
 
 /* ---- src/index.js ---- */
-const __m48 = (function () {
-const { diagnostics: diagnostics, setFeature: setFeature, start: start } = __m46;
-const { start: startBridge } = __m47;
+const __m49 = (function () {
+const { diagnostics: diagnostics, setFeature: setFeature, start: start } = __m47;
+const { start: startBridge } = __m48;
 const { VERSION: VERSION } = __m8;
 
 /**
@@ -7407,6 +8192,6 @@ return {
 };
 })();
 
-__m48;
+__m49;
 
 })();

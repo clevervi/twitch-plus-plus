@@ -22,6 +22,7 @@ import { rebuild as rebuildStyles } from './core/styles.js';
 import { show as toast } from './core/toast.js';
 import { check as checkUpdate, shouldCheck } from './core/updater.js';
 import { VERSION } from './core/version.js';
+import { isTwitchPage, resetUserCache } from './core/twitch.js';
 import { ChatPause } from './features/chat-pause.js';
 import './features/index.js';
 import { UI } from './ui/panel.js';
@@ -65,7 +66,7 @@ function runAction(id) {
 async function networkTasks() {
   // Fuera de twitch.tv (p.ej. la sonda de probe.html) no hay nada que buscar y
   // un catálogo remoto contaminaría la medición.
-  if (!/(^|\.)twitch\.tv$/i.test(location.hostname)) return;
+  if (!isTwitchPage()) return;
   try {
     await refreshCatalog();
   } catch {
@@ -96,6 +97,13 @@ export const bootReport = {
 };
 
 export function start() {
+  // El @match ya limita el script a Twitch, pero un @match antiguo o una
+  // inyección manual no deben ejecutarlo en cualquier subdominio de la CDN.
+  // Se deja pasar about:/file: para que probe.html pueda seguir midiendo.
+  if (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !isTwitchPage(location.hostname)) {
+    return;
+  }
+
   bootReport.startedAt = Date.now();
   if (typeof performance !== 'undefined' && performance.mark) {
     try {
@@ -186,6 +194,7 @@ function bootStyles() {
   startRouter();
 
   onBus('route', (route) => {
+    resetUserCache();
     onRouteAll(route);
     ChatPause.ensure();
     scheduleRoute();

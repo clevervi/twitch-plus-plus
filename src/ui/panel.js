@@ -1,23 +1,41 @@
-/** Panel de control en shadow DOM (sin colisiones con el CSS de Twitch). */
+/**
+ * Panel de control acoplado a Twitch.
+ *
+ * Se monta en shadow DOM para no chocar con el CSS de la página, pero se
+ * posiciona sobre la columna del chat (no encima del vídeo) y usa los tokens
+ * nativos de Twitch. La entrada principal es el menú de usuario; el FAB queda
+ * como respaldo cuando esa entrada no se puede montar.
+ */
 import { on as onBus } from '../core/bus.js';
 import { setDebug, trackedErrors } from '../core/log.js';
 import { all as allFeatures, apply, applyAll, disableAll, SECTIONS, statuses } from '../core/registry.js';
 import { report } from '../core/report.js';
-import { brokenSelectors, selectorReport } from '../core/selectors.js';
+import { brokenSelectors, select, selectorReport } from '../core/selectors.js';
 import { declare, exportJSON, get, importJSON, reset as resetStore, set, setMany } from '../core/store.js';
 import { list as keybindList, setCombo } from '../core/keybinds.js';
 import { setHost as setToastHost, show as toast } from '../core/toast.js';
 import { refresh as refreshCatalog, status as catalogStatus } from '../core/catalog.js';
 import { check as checkUpdate, install as installUpdate, shouldCheck } from '../core/updater.js';
+import { every } from '../core/scheduler.js';
 import { ChatPause } from '../features/chat-pause.js';
 import { estaEnDirecto } from '../features/live-return.js';
 import { VERSION } from '../core/version.js';
 import { currentUsername, isDarkTheme } from '../core/twitch.js';
 import { describe } from './descriptions.js';
+import { attachUserMenu, ensureUserMenuEntry } from './menu.js';
 import { PANEL_CSS } from './panel-css.js';
 import { PRESETS, PRESET_LABELS, idsOf } from './presets.js';
 
 const FAB_SIZE = 40;
+const DEFAULT_SECTION = 'quick';
+const QUICK_FEATURES = [
+  'darkMode',
+  'cleanMode',
+  'hideExtensions',
+  'autoClaim',
+  'chatSearch',
+  'sidebarThumbnailPreview',
+];
 
 declare('fabRight', 'number', 14);
 declare('fabBottom', 'number', 88);
@@ -35,7 +53,11 @@ let cachedFabX = 0;
 let cachedFabY = 0;
 let fabState = 'idle';
 let refs = null;
-let seccionAbierta = 'visual';
+let seccionAbierta = DEFAULT_SECTION;
+let positionTimer = null;
+let chatObserver = null;
+let menuPolling = false;
+let menuEntryAvailable = false;
 
 const NODE = {
   panel: 'panel',
@@ -103,10 +125,10 @@ function settingHtml(feature) {
 
 function featureRow(feature) {
   const tag = feature.remote ? '<span class="badge-remote">repo</span>' : '';
-  const search = [feature.label, ...(feature.settings || []).map((setting) => setting.label)]
+  const desc = describe(feature.id);
+  const search = [feature.label, desc, ...(feature.settings || []).map((setting) => setting.label)]
     .join(' ')
     .toLowerCase();
-  const desc = describe(feature.id);
   return `<div class="feature" data-feature="${feature.id}" data-search="${escapeHtml(search)}">
     <label class="row label">
       <span class="row-text">
@@ -127,45 +149,67 @@ function keybindRow(entry) {
   </label>`;
 }
 
-function sectionsHtml() {
+function quickFeatures() {
+  const byId = new Map(allFeatures().map((feature) => [feature.id, feature]));
+  return QUICK_FEATURES.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function advancedHtml() {
   const keys = keybindList();
-  const html = SECTIONS.map((section) => {
-    const features = allFeatures().filter((feature) => feature.section === section.id);
-    const body =
-      section.id === 'advanced'
-        ? `
-          <label class="row" data-search="catálogo remoto repo">
-            <span>Catálogo remoto del repo</span>
-            <input type="checkbox" data-key="catalog">
-          </label>
-          <label class="row" data-search="comprobar actualizaciones">
-            <span>Comprobar actualizaciones</span>
-            <input type="checkbox" data-key="autoUpdate">
-          </label>
-          <label class="row" data-search="depurar depuración debug">
-            <span>Modo depuración</span>
-            <input type="checkbox" data-key="debug">
-          </label>
-          ${keys.map(keybindRow).join('')}
-          <div class="advanced-actions">
-            <div class="advanced-title">Mantenimiento</div>
-            <button class="action-btn" data-action="update" type="button">Buscar actualización</button>
-            <button class="action-btn" data-action="catalog" type="button">Recargar catálogo</button>
-            <button class="action-btn" data-action="export" type="button">Exportar</button>
-            <button class="action-btn" data-action="import" type="button">Importar</button>
-            <button class="action-btn" data-action="connectivity" type="button">Comprobar conexión</button>
-            <button class="action-btn" data-action="diagnostics" type="button">Diagnóstico</button>
-            <button class="action-btn" data-action="disableAll" type="button">Desactivar todas</button>
-            <button class="action-btn danger" data-action="reset" type="button">Reset</button>
-          </div>`
-        : features.map(featureRow).join('');
-    const open = section.id === seccionAbierta;
-    return `<div class="section${open ? '' : ' collapsed'}" data-section="${section.id}">
-      <button class="section-title" type="button" aria-expanded="${open}">${escapeHtml(section.title)}</button>
-      <div class="section-body">${body}</div>
+  return `
+    <label class="row" data-search="catálogo remoto repo">
+      <span>Catálogo remoto del repo</span>
+      <input type="checkbox" data-key="catalog">
+    </label>
+    <div class="catalog-note" data-catalog-note hidden></div>
+    <label class="row" data-search="comprobar actualizaciones">
+      <span>Comprobar actualizaciones</span>
+      <input type="checkbox" data-key="autoUpdate">
+    </label>
+    <label class="row" data-search="depurar depuración debug">
+      <span>Modo depuración</span>
+      <input type="checkbox" data-key="debug">
+    </label>
+    ${keys.map(keybindRow).join('')}
+    <div class="advanced-actions">
+      <div class="advanced-title">Mantenimiento</div>
+      <button class="action-btn" data-action="update" type="button">Buscar actualización</button>
+      <button class="action-btn" data-action="catalog" type="button">Recargar catálogo</button>
+      <button class="action-btn" data-action="export" type="button">Exportar</button>
+      <button class="action-btn" data-action="import" type="button">Importar</button>
+      <button class="action-btn" data-action="connectivity" type="button">Comprobar conexión</button>
+      <button class="action-btn" data-action="diagnostics" type="button">Diagnóstico</button>
+      <button class="action-btn" data-action="disableAll" type="button">Desactivar todas</button>
+      <button class="action-btn danger" data-action="reset" type="button">Reset</button>
     </div>`;
-  }).join('');
-  return html;
+}
+
+function sectionBody(section) {
+  if (section.id === 'advanced') return advancedHtml();
+  if (section.id === 'quick') return quickFeatures().map(featureRow).join('');
+  return allFeatures()
+    .filter((feature) => feature.section === section.id && !QUICK_FEATURES.includes(feature.id))
+    .map(featureRow)
+    .join('');
+}
+
+function sectionsHtml() {
+  const order = [
+    { id: 'quick', title: 'Ajustes rápidos' },
+    ...SECTIONS.filter((section) => section.id !== 'advanced'),
+    ...SECTIONS.filter((section) => section.id === 'advanced'),
+  ];
+  return order
+    .map((section) => {
+      const body = sectionBody(section);
+      if (!body) return '';
+      const open = section.id === seccionAbierta;
+      return `<div class="section${open ? '' : ' collapsed'}" data-section="${section.id}">
+        <button class="section-title" type="button" aria-expanded="${open}">${escapeHtml(section.title)}</button>
+        <div class="section-body">${body}</div>
+      </div>`;
+    })
+    .join('');
 }
 
 /**
@@ -226,11 +270,88 @@ function applyPlacement(right, bottom) {
     host.style.right = `${pos.right}px`;
     host.style.left = 'auto';
   }
+}
 
-  if (panel) {
-    const availH = isTop ? (pos.bottom - FAB_SIZE - 10) : (winH - pos.bottom - FAB_SIZE - 10);
-    panel.style.maxHeight = `${Math.max(220, Math.min(650, availH))}px`;
+/** Rectángulo del chat donde se acopla el panel. */
+function chatRect() {
+  const root =
+    select('chat.root', document, { track: false }) ||
+    select('chat.container', document, { track: false });
+  if (!root || typeof root.getBoundingClientRect !== 'function') return null;
+  try {
+    const rect = root.getBoundingClientRect();
+    if (!rect || rect.width < 280 || rect.height < 200) return null;
+    return rect;
+  } catch {
+    return null;
   }
+}
+
+/**
+ * Coloca el panel sobre la columna del chat. Si no hay chat (portada, página
+ * de ajustes, móvil sin chat montado) cae a un panel flotante a la derecha.
+ */
+function positionPanel() {
+  if (!panel || panel.hidden) return;
+  const winW = (typeof window !== 'undefined' ? window.innerWidth : 1200) || 1200;
+  const winH = (typeof window !== 'undefined' ? window.innerHeight : 800) || 800;
+  const rect = chatRect();
+  const docked = !!rect;
+
+  panel.classList.toggle('docked', docked);
+
+  if (rect) {
+    const top = Math.max(0, Math.round(rect.top));
+    const right = Math.max(0, Math.round(winW - rect.right));
+    const width = Math.min(Math.round(rect.width), Math.max(280, winW - 8));
+    const height = Math.min(Math.round(rect.height), Math.max(240, winH - top - 8));
+    panel.style.top = `${top}px`;
+    panel.style.right = `${right}px`;
+    panel.style.bottom = 'auto';
+    panel.style.left = 'auto';
+    panel.style.width = `${width}px`;
+    panel.style.height = `${Math.max(240, height)}px`;
+    return;
+  }
+
+  const width = Math.min(360, Math.max(280, winW - 24));
+  const height = Math.min(640, Math.max(320, winH - 48));
+  panel.style.top = `${Math.max(8, Math.round((winH - height) / 2))}px`;
+  panel.style.right = '12px';
+  panel.style.bottom = 'auto';
+  panel.style.left = 'auto';
+  panel.style.width = `${width}px`;
+  panel.style.height = `${height}px`;
+}
+
+function schedulePosition() {
+  if (positionTimer) return;
+  const run = () => {
+    positionTimer = null;
+    positionPanel();
+  };
+  if (typeof requestAnimationFrame === 'function') positionTimer = requestAnimationFrame(run);
+  else positionTimer = setTimeout(run, 16);
+}
+
+function observeChat() {
+  if (typeof ResizeObserver !== 'function' || chatObserver) return;
+  const root =
+    select('chat.root', document, { track: false }) ||
+    select('chat.container', document, { track: false });
+  if (!root) return;
+  chatObserver = new ResizeObserver(schedulePosition);
+  chatObserver.observe(root);
+}
+
+function unobserveChat() {
+  chatObserver?.disconnect();
+  chatObserver = null;
+}
+
+function refreshChatObserver() {
+  unobserveChat();
+  observeChat();
 }
 
 function build() {
@@ -242,16 +363,20 @@ function build() {
   shadow.innerHTML = `<style>${PANEL_CSS}</style>
     <div class="wrap">
       <div class="toasts" id="toasts" aria-live="polite"></div>
-      <section class="panel" id="panel" role="dialog" aria-label="Panel de Twitch++" hidden>
+      <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
         <header class="head">
-          <span class="brand">Twitch<span class="plus">++</span></span>
+          <span class="brand" id="panel-title">Twitch<span class="plus">++</span></span>
           <span class="head-right">
             <span class="ver">v${VERSION}</span>
-            <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">×</button>
+            <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </button>
           </span>
         </header>
         <div class="toolbar">
-          <input class="search" id="search" type="search" placeholder="Buscar…" spellcheck="false" autocomplete="off" aria-label="Buscar ajustes">
+          <input class="search" id="search" type="search" placeholder="Buscar ajustes" spellcheck="false" autocomplete="off" aria-label="Buscar ajustes">
           <select class="preset" id="preset" aria-label="Preset">
             ${Object.entries(PRESET_LABELS)
               .map(([id, label]) => `<option value="${id}">${label}</option>`)
@@ -263,7 +388,7 @@ function build() {
         <div class="actions">
           <button class="action-btn primary" id="pause" data-action="pause" type="button">Pausar chat</button>
         </div>
-        <footer class="foot"><span id="active"></span> · Alt+Shift+T panel · Esc cierra</footer>
+        <footer class="foot"><span id="active"></span> · Alt+Shift+T · Esc cierra</footer>
       </section>
       <button class="fab" id="fab" type="button" title="Twitch++" aria-label="Abrir panel de Twitch++" aria-expanded="false" aria-controls="panel">++</button>
     </div>`;
@@ -282,6 +407,18 @@ function build() {
   sync();
   flashFab();
   scheduleIdle();
+
+  attachUserMenu({
+    onOpen: () => togglePanel(true),
+    onAvailability: setMenuEntryAvailable,
+  });
+  // Twitch puede reemplazar el botón de usuario sin cambiar de ruta. Un
+  // chequeo periódico barato reengancha el listener y, si el menú está
+  // abierto, vuelve a insertar la entrada.
+  if (!menuPolling) {
+    menuPolling = true;
+    every(3000, ensureUserMenuEntry);
+  }
 }
 
 /** Referencias estables para que `sync()` no recorra el shadow DOM en cada ruta. */
@@ -364,6 +501,35 @@ function readSetting(input) {
   set(setting.key, value);
 }
 
+/** Mantiene el foco dentro del panel mientras está abierto. */
+function trapFocus(event) {
+  if (event.key !== 'Tab' || !panel || panel.hidden) return;
+  const focusables = [...panel.querySelectorAll('button, input, select, textarea, a[href]')].filter(
+    (el) =>
+      !el.disabled &&
+      !el.hidden &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      typeof el.getClientRects === 'function' &&
+      el.getClientRects().length > 0,
+  );
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = shadow.activeElement || document.activeElement;
+  if (!panel.contains(active)) {
+    event.preventDefault();
+    first.focus();
+    return;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function bind() {
   // --- FAB draggable: distingue click (toggle panel) de drag (mover) ---
   let dragFlag = false;
@@ -419,6 +585,7 @@ function bind() {
       'resize',
       () => {
         applyPlacement(get('fabRight'), get('fabBottom'));
+        schedulePosition();
       },
       { passive: true },
     );
@@ -501,6 +668,7 @@ function bind() {
     }
   };
   shadow.addEventListener('keydown', onEscape);
+  shadow.addEventListener('keydown', trapFocus);
   document.addEventListener('keydown', onEscape);
 
   fab.addEventListener('click', () => {
@@ -580,7 +748,13 @@ function bind() {
 
   node('preset').addEventListener('change', (event) => applyPreset(event.target.value));
 
-  onBus('route', () => sync());
+  onBus('route', () => {
+    sync();
+    if (panel && !panel.hidden) {
+      refreshChatObserver();
+      schedulePosition();
+    }
+  });
   onBus('chatPause:change', () => sync());
   onBus('catalog:updated', () => {
     // El catálogo pudo añadir features: se redibuja sin perder scroll ni filtro.
@@ -589,6 +763,7 @@ function bind() {
     body.innerHTML = sectionsHtml();
     body.scrollTop = scroll;
     cacheRefs();
+    renderCatalogNote();
     applySearch();
     sync();
   });
@@ -624,10 +799,7 @@ function flashFab() {
   if (get('hasSeenFab')) return;
   set('hasSeenFab', true);
   fab.classList.add('flash');
-  setTimeout(() => {
-    if (panel && !panel.hidden) return;
-    fab.classList.remove('flash');
-  }, 2500);
+  setTimeout(() => fab.classList.remove('flash'), 2500);
 }
 
 export function isOpen() {
@@ -643,19 +815,30 @@ export function togglePanel(force) {
   if (open) {
     prevFocus = document.activeElement;
     applyTheme();
-    applyPlacement(get('fabRight'), get('fabBottom'));
+    sync();
+    positionPanel();
+    observeChat();
     fab.classList.add('awake');
     clearTimeout(idleTimer);
-    sync();
     setTimeout(() => {
       const search = node('search');
       if (search && typeof search.focus === 'function') search.focus();
     }, 0);
   } else {
+    unobserveChat();
     scheduleIdle();
-    if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
+    // Al abrir desde el menú, el foco estaba en la entrada, que Twitch retira
+    // al cerrar la capa. En ese caso se devuelve al botón de usuario; si el
+    // acceso era el FAB, se devuelve al FAB.
+    const destino =
+      prevFocus && prevFocus.isConnected
+        ? prevFocus
+        : menuEntryAvailable
+          ? select('userMenu', document, { track: false })
+          : fab;
+    if (destino && typeof destino.focus === 'function') {
       try {
-        prevFocus.focus();
+        destino.focus();
       } catch {
         /* ignore */
       }
@@ -663,6 +846,20 @@ export function togglePanel(force) {
     prevFocus = null;
   }
   return open;
+}
+
+/** El FAB deja de ser necesario cuando la entrada del menú ya está montada. */
+export function setMenuEntryAvailable(available) {
+  menuEntryAvailable = !!available;
+  if (!shadow) return;
+  const wrap = shadow.querySelector('.wrap');
+  if (!wrap) return;
+  wrap.classList.toggle('has-menu-entry', !!available);
+  if (fab) {
+    fab.tabIndex = available ? -1 : 0;
+    if (available) fab.setAttribute('aria-hidden', 'true');
+    else fab.removeAttribute('aria-hidden');
+  }
 }
 
 export function sync() {
@@ -708,8 +905,10 @@ export function sync() {
     refs.pause.textContent = ChatPause.isActive() ? 'Reanudar chat' : 'Pausar chat';
     refs.pause.classList.toggle('on', ChatPause.isActive());
   }
-  fab.classList.toggle('active', ChatPause.isActive());
-  fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+  if (fab) {
+    fab.classList.toggle('active', ChatPause.isActive());
+    fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+  }
   if (refs?.active) {
     const active = list.filter((feature) => feature.active).length;
     refs.active.textContent = `${active}/${list.length} activas`;
@@ -745,12 +944,11 @@ async function runCatalogRefresh() {
 }
 
 function renderCatalogNote() {
-  const info = catalogStatus();
-  if (!get('catalog')) return setNote('');
-  if (info.error) {
-    return setNote('No se pudo leer el catálogo remoto; se usan los selectores locales. El detalle está en Diagnóstico.');
-  }
-  setNote('');
+  const el = shadow?.querySelector('[data-catalog-note]');
+  if (!el) return;
+  const mostrar = !!get('catalog') && !!catalogStatus().error;
+  el.textContent = mostrar ? 'No se pudo leer el catálogo remoto; se usan los selectores locales.' : '';
+  el.hidden = !mostrar;
 }
 
 function runExport() {
@@ -795,11 +993,12 @@ async function runConnectivityCheck() {
   const online = navigator.onLine !== false;
   const brave = Boolean(navigator.brave);
   const login = currentUsername() || '';
-  const resumen = `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`;
-  setNote(resumen);
-  if (navigator.clipboard?.writeText) {
-    navigator.clipboard.writeText(`${resumen}\n\n${report()}`).catch(() => {});
-  }
+  // El informe ya no se copia solo: era una sorpresa desagradable para quien
+  // únicamente quería saber si la conexión funcionaba. Para copiarlo está el
+  // botón Diagnóstico, que sí lo dice.
+  setNote(
+    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`,
+  );
   toast(gql && twitch ? 'Conexión correcta' : 'Hay fallos de conexión');
   if (button) button.disabled = false;
 }
@@ -843,5 +1042,6 @@ export const UI = {
   togglePanel,
   isOpen,
   renderCatalogNote,
+  setMenuEntryAvailable,
   checkOnStartup: shouldCheck,
 };

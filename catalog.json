@@ -1,11 +1,16 @@
 {
   "schema": 1,
-  "revision": 6,
-  "note": "Retirado el selector de reclamo sin contexto; los overrides remotos ausentes ya no se acumulan.",
+  "revision": 7,
+  "note": "Selectores vivos verificados en twitch.tv (dic. 2026): raíz de chat, side-nav y menú de pausa. Los candidatos repetidos se deduplican.",
   "selectors": {
     "chat.container": [
       "[data-test-selector=\"chat-scrollable-area__message-container\"]",
       ".chat-scrollable-area__message-container"
+    ],
+    "chat.root": [
+      "[data-test-selector=\"chat-room-component-layout\"]",
+      ".chat-room-component-layout",
+      "[data-a-target=\"chat-room-component-layout\"]"
     ],
     "chat.line": [
       "[data-a-target=\"chat-line-message\"]",
@@ -23,18 +28,24 @@
       ".chat-input__textarea [contenteditable=\"true\"]",
       "[data-a-target=\"chat-input\"] textarea"
     ],
+    "sideNav.root": [
+      ".side-nav",
+      "[data-test-selector=\"side-nav\"]",
+      "[data-a-target=\"side-nav-bar\"]"
+    ],
     "sideNav.card": [
       "[data-a-target=\"side-nav-card\"]",
       ".side-nav-card"
     ],
     "sideNav.link": [
-      "[data-a-target=\"side-nav-link\"]",
-      "[data-a-target=\"side-nav-card-link\"]",
+      ".side-nav-card a",
+      "a.side-nav-card",
+      ".side-nav a[href^=\"/\"]",
       "a[data-test-selector=\"followed-channel\"]",
       "a[data-test-selector=\"recommended-channel\"]",
-      "a.side-nav-card__link",
-      ".side-nav-card a",
-      ".side-nav a[href^=\"/\"]"
+      "[data-a-target=\"side-nav-link\"]",
+      "[data-a-target=\"side-nav-card-link\"]",
+      "a.side-nav-card__link"
     ],
     "sideNav.more": [
       "[data-a-target=\"side-nav-more\"]",
@@ -53,6 +64,7 @@
       ".channel-info-bar__viewers"
     ],
     "pauseChat": [
+      "[data-a-target=\"chat-pause-menu\"]",
       "button[data-a-target=\"chat-pause-button\"]",
       "[data-test-selector=\"chat-pause-button\"]",
       "button[aria-label*=\"pause chat\" i]",
@@ -61,6 +73,11 @@
       "button[aria-label*=\"resume chat\" i]",
       "[data-a-target=\"chat-pause-indicator\"] button",
       ".chat-paused-footer button"
+    ],
+    "userMenu": [
+      "[data-test-selector=\"user-menu__toggle\"]",
+      "[data-a-target=\"user-menu-toggle\"]",
+      "[data-a-target=\"user-menu-button\"]"
     ]
   },
   "features": []

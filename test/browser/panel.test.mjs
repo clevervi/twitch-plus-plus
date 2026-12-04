@@ -60,6 +60,32 @@ describe('el panel tiene una entrada clara y se puede cerrar', () => {
   });
 });
 
+describe('acoplado a la columna del chat', () => {
+  it('se abre sobre el chat sin tapar el vídeo ni mover la página', async () => {
+    await abrir();
+    // La animación de entrada desplaza 12px durante 160ms: se mide al final.
+    await page.waitForTimeout(220);
+    const geo = await page.evaluate(() => {
+      const { shadow } = window.__twpp;
+      const panel = shadow.querySelector('.panel');
+      const chat = document.querySelector('[data-a-target="chat-room-component-layout"]').getBoundingClientRect();
+      const video = document.querySelector('[data-a-target="video-player"]').getBoundingClientRect();
+      const rect = panel.getBoundingClientRect();
+      return {
+        docked: panel.classList.contains('docked'),
+        chat: { right: chat.right, width: chat.width, top: chat.top },
+        videoRight: video.right,
+        panel: { left: rect.left, right: rect.right, width: rect.width, top: rect.top },
+      };
+    });
+    assert.equal(geo.docked, true, 'el panel se acopla al chat cuando existe');
+    assert.ok(Math.abs(geo.panel.right - geo.chat.right) <= 2, `borde derecho ${geo.panel.right} vs chat ${geo.chat.right}`);
+    assert.ok(Math.abs(geo.panel.width - geo.chat.width) <= 2, `ancho ${geo.panel.width} vs chat ${geo.chat.width}`);
+    assert.ok(geo.panel.left >= geo.videoRight - 1, `el panel (${geo.panel.left}) no debe invadir el vídeo (${geo.videoRight})`);
+    assert.ok(geo.panel.top >= geo.chat.top - 1, 'el panel empieza donde empieza el chat');
+  });
+});
+
 describe('acción principal separada del mantenimiento', () => {
   it('solo Pausar chat queda en la barra inferior', async () => {
     const datos = await page.evaluate(() => {
@@ -70,6 +96,8 @@ describe('acción principal separada del mantenimiento', () => {
         updateEnAcciones: Boolean(shadow.querySelector('.actions [data-action="update"]')),
         pauseEnAcciones: Boolean(shadow.querySelector('.actions [data-action="pause"]')),
         accionesAvanzadas: [...advanced.querySelectorAll('.advanced-actions [data-action]')].map((b) => b.dataset.action),
+        notaGlobal: shadow.getElementById('note').hidden,
+        notaCatalogo: Boolean(advanced?.querySelector('[data-catalog-note]')),
       };
     });
 
@@ -77,20 +105,26 @@ describe('acción principal separada del mantenimiento', () => {
     assert.equal(datos.updateEnAcciones, false);
     assert.equal(datos.pauseEnAcciones, true);
     assert.deepEqual(datos.accionesAvanzadas, ['update', 'catalog', 'export', 'import', 'connectivity', 'diagnostics', 'disableAll', 'reset']);
+    assert.equal(datos.notaGlobal, true, 'el fallo del catálogo no invade los ajustes rápidos');
+    assert.equal(datos.notaCatalogo, true, 'el estado del catálogo vive en Avanzado');
   });
 });
 
 describe('secciones accesibles', () => {
-  it('solo hay una sección abierta y cada feature trae su pista', async () => {
+  it('abre en Ajustes rápidos y cada feature trae su pista', async () => {
     await abrir();
     const estado = await page.evaluate(() => {
       const { shadow } = window.__twpp;
       return {
         abiertas: [...shadow.querySelectorAll('.section:not(.collapsed)')].map((s) => s.dataset.section),
+        quick: [...shadow.querySelectorAll('.section[data-section="quick"] .feature')].map((f) => f.dataset.feature),
+        avanzado: shadow.querySelector('.section[data-section="advanced"]').classList.contains('collapsed'),
         desc: shadow.querySelector('.feature[data-feature="darkMode"] .row-desc')?.textContent || '',
       };
     });
-    assert.deepEqual(estado.abiertas, ['visual']);
+    assert.deepEqual(estado.abiertas, ['quick']);
+    assert.deepEqual(estado.quick, ['darkMode', 'cleanMode', 'hideExtensions', 'autoClaim', 'chatSearch', 'sidebarThumbnailPreview']);
+    assert.equal(estado.avanzado, true, 'Avanzado empieza plegado');
     assert.match(estado.desc, /negro|fondo/i);
   });
 
@@ -102,12 +136,12 @@ describe('secciones accesibles', () => {
       return {
         tag: title.tagName,
         expanded: title.getAttribute('aria-expanded'),
-        visual: shadow.querySelector('.section[data-section="visual"]').classList.contains('collapsed'),
+        quick: shadow.querySelector('.section[data-section="quick"]').classList.contains('collapsed'),
       };
     });
     assert.equal(antes.tag, 'BUTTON');
     assert.equal(antes.expanded, 'false');
-    assert.equal(antes.visual, false);
+    assert.equal(antes.quick, false);
 
     const despues = await page.evaluate(() => {
       const { shadow } = window.__twpp;
@@ -115,12 +149,12 @@ describe('secciones accesibles', () => {
       title.click();
       return {
         expanded: title.getAttribute('aria-expanded'),
-        visual: shadow.querySelector('.section[data-section="visual"]').classList.contains('collapsed'),
+        quick: shadow.querySelector('.section[data-section="quick"]').classList.contains('collapsed'),
         abiertas: [...shadow.querySelectorAll('.section:not(.collapsed)')].map((s) => s.dataset.section),
       };
     });
     assert.equal(despues.expanded, 'true');
-    assert.equal(despues.visual, true);
+    assert.equal(despues.quick, true);
     assert.deepEqual(despues.abiertas, ['chat']);
 
     const cerrado = await page.evaluate(() => {
@@ -131,7 +165,7 @@ describe('secciones accesibles', () => {
     assert.equal(cerrado, 0);
 
     await page.evaluate(() =>
-      window.__twpp.shadow.querySelector('.section[data-section="visual"] .section-title').click(),
+      window.__twpp.shadow.querySelector('.section[data-section="quick"] .section-title').click(),
     );
   });
 });
@@ -157,7 +191,8 @@ describe('buscador del panel', () => {
     });
     assert.notEqual(porAjuste.feature, 'none', 'el ajuste "Espera inicial" debe encontrar su feature');
     assert.equal(porAjuste.otra, 'none');
-    assert.deepEqual(porAjuste.abiertas, ['auto'], 'la sección con el ajuste se abre sola');
+    assert.ok(porAjuste.abiertas.includes('auto'), 'la sección con el ajuste se abre sola');
+    assert.equal(porAjuste.abiertas.includes('visual'), false);
 
     await buscar('ancho');
     const porAncho = await page.evaluate(() => {
@@ -168,7 +203,7 @@ describe('buscador del panel', () => {
       };
     });
     assert.notEqual(porAncho.feature, 'none', 'el ajuste "Ancho (px)" debe encontrar la feature');
-    assert.deepEqual(porAncho.abiertas, ['sidebar']);
+    assert.ok(porAncho.abiertas.includes('sidebar'));
 
     await buscar('zzzz');
     const sinResultados = await page.evaluate(
@@ -180,7 +215,7 @@ describe('buscador del panel', () => {
     const restaurado = await page.evaluate(
       () => [...window.__twpp.shadow.querySelectorAll('.section:not(.collapsed)')].map((s) => s.dataset.section),
     );
-    assert.deepEqual(restaurado, ['visual'], 'al limpiar vuelve la sección que estaba abierta');
+    assert.deepEqual(restaurado, ['quick'], 'al limpiar vuelve la sección que estaba abierta');
   });
 });
 
