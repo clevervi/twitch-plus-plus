@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.1 — 2026-12-05
+
+### Mejora
+- **Aviso de actualización al arrancar**: si hay una versión nueva, el panel muestra un banner con el número de versión y un botón **Instalar**, y sale un toast aunque el panel esté cerrado.
+- El banner se puede descartar y no depende de abrir Avanzado.
+### Tests
+- 307 unitarios + 112 de navegador.
+
 ## 2.4.0 — 2026-12-05
 
 ### Marca
