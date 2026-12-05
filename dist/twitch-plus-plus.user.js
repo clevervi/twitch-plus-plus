@@ -6521,6 +6521,33 @@ const PANEL_CSS = `
   .search:focus, .preset:focus { border-color: var(--accent); }
   .search:focus-visible, .preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+  .update {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; background: var(--accent-soft);
+    border-bottom: 1px solid var(--border);
+    color: var(--text); font-size: 12px; line-height: 1.35;
+  }
+  .update[hidden] { display: none; }
+  .update-text b { font-weight: 600; }
+  .update-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .update-install {
+    height: 26px; padding: 0 9px;
+    border: 1px solid var(--accent); border-radius: var(--radius);
+    background: var(--accent); color: #fff;
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .update-install:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .update-close {
+    width: 24px; height: 24px; padding: 0;
+    border: 0; border-radius: var(--radius);
+    background: transparent; color: var(--muted);
+    font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .update-close:hover { background: var(--surface); color: var(--text); }
+  .update-install:focus-visible, .update-close:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+
   .body {
     flex: 1; overflow-y: auto; padding: 2px 8px 12px;
     scrollbar-width: thin; scrollbar-color: var(--border) transparent;
@@ -6808,6 +6835,7 @@ let chatObserver = null;
 let menuPolling = false;
 let menuEntryAvailable = false;
 let themeObserver = null;
+let pendingUpdate = null;
 
 const NODE = {
   panel: 'panel',
@@ -6817,6 +6845,10 @@ const NODE = {
   preset: 'preset',
   body: 'body',
   empty: 'empty',
+  update: 'update',
+  updateVersion: 'update-version',
+  updateInstall: 'update-install',
+  updateClose: 'update-close',
   note: 'note',
   pause: 'pause',
   close: 'close',
@@ -7134,6 +7166,13 @@ function build() {
               .join('')}
           </select>
         </div>
+        <div class="update" id="update" hidden>
+          <span class="update-text">Nueva versión <b id="update-version"></b> disponible</span>
+          <span class="update-actions">
+            <button class="update-install" id="update-install" type="button">Instalar</button>
+            <button class="update-close" id="update-close" type="button" aria-label="Descartar aviso de actualización">×</button>
+          </span>
+        </div>
         <div class="body" id="body">${sectionsHtml()}</div>
         <div class="note" id="note" role="status" hidden></div>
         <div class="actions">
@@ -7160,6 +7199,7 @@ function build() {
   scheduleIdle();
 
   observeTheme();
+  renderUpdateNotice();
   attachUserMenu({
     onOpen: () => togglePanel(true),
     onAvailability: setMenuEntryAvailable,
@@ -7444,6 +7484,11 @@ function bind() {
   });
 
   node('close').addEventListener('click', () => togglePanel(false));
+  node('updateInstall').addEventListener('click', () => {
+    installUpdate();
+    dismissUpdate();
+  });
+  node('updateClose').addEventListener('click', dismissUpdate);
 
   shadow.addEventListener('change', (event) => {
     const toggle = event.target.closest('input[type="checkbox"][data-key]');
@@ -7718,6 +7763,30 @@ function renderCatalogNote() {
   el.hidden = !mostrar;
 }
 
+function renderUpdateNotice() {
+  if (!shadow) return;
+  const banner = node('update');
+  if (!banner) return;
+  banner.hidden = !pendingUpdate;
+  if (pendingUpdate) {
+    const version = node('updateVersion');
+    if (version) version.textContent = pendingUpdate.latest;
+  }
+}
+
+/** Muestra la versión nueva sin esperar a que el usuario abra Avanzado. */
+function showUpdate(result) {
+  if (!result?.latest) return;
+  pendingUpdate = { latest: String(result.latest), notes: String(result.notes || '') };
+  renderUpdateNotice();
+  toast(`Nueva versión ${pendingUpdate.latest} disponible`);
+}
+
+function dismissUpdate() {
+  pendingUpdate = null;
+  renderUpdateNotice();
+}
+
 function runExport() {
   const json = exportJSON();
   if (navigator.clipboard?.writeText) {
@@ -7809,6 +7878,7 @@ const UI = {
   togglePanel,
   isOpen,
   renderCatalogNote,
+  showUpdate,
   setMenuEntryAvailable,
   checkOnStartup: shouldCheck,
 };
@@ -7818,6 +7888,7 @@ return {
   togglePanel: togglePanel,
   setMenuEntryAvailable: setMenuEntryAvailable,
   sync: sync,
+  showUpdate: showUpdate,
   UI: UI,
 };
 })();
@@ -7926,7 +7997,7 @@ async function networkTasks() {
   if (!shouldCheck()) return;
   try {
     const result = await checkUpdate();
-    if (result?.update) UI.renderCatalogNote();
+    if (result?.update) UI.showUpdate(result);
   } catch {
     /* sin red: se ignora */
   }

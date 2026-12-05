@@ -77,7 +77,7 @@ async function networkTasks() {
   if (!shouldCheck()) return;
   try {
     const result = await checkUpdate();
-    if (result?.update) UI.renderCatalogNote();
+    if (result?.update) UI.showUpdate(result);
   } catch {
     /* sin red: se ignora */
   }
