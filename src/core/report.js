@@ -1,4 +1,5 @@
 /** Informe de una línea por dato, pensado para pegar en un issue. */
+import { BRAND_NAME } from './brand.js';
 import { status as catalogStatus } from './catalog.js';
 import { capabilities, storageProbe } from './gm.js';
 import { trackedErrors } from './log.js';
@@ -29,7 +30,7 @@ export function report() {
   const theme = isDarkTheme() ? 'oscuro' : 'claro';
 
   const lines = [
-    `Twitch++ v${VERSION}`,
+    `${BRAND_NAME} v${VERSION}`,
     `gestor de scripts: ${apis.gestor}`,
     `navegador: ${globalThis.navigator?.userAgent || 'desconocido'} · Brave: ${brave ? 'sí' : 'no'}`,
     `conexión: ${online ? 'online' : 'offline'}`,

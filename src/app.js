@@ -25,6 +25,7 @@ import { VERSION } from './core/version.js';
 import { isTwitchPage, resetUserCache } from './core/twitch.js';
 import { ChatPause } from './features/chat-pause.js';
 import './features/index.js';
+import { BRAND_NAME } from './core/brand.js';
 import { UI } from './ui/panel.js';
 
 declare('keybinds', 'object', {}, (v) =>
@@ -208,7 +209,7 @@ function announce() {
   const list = statuses();
   const active = list.filter((feature) => feature.active).length;
   console.info(
-    `%c[Twitch++]%c v${VERSION} · ${active}/${list.length} features activas · catálogo rev. ${catalogStatus().revision || 'local'}`,
+    `%c[${BRAND_NAME}]%c v${VERSION} · ${active}/${list.length} features activas · catálogo rev. ${catalogStatus().revision || 'local'}`,
     'color:#9147ff;font-weight:bold',
     'color:inherit',
   );
@@ -217,11 +218,11 @@ function announce() {
 /** Un fallo al arrancar no puede dejar al usuario sin panel ni explicación. */
 function reportBootFailure(stage, error) {
   track(`boot:${stage}`, error);
-  const message = `Twitch++ no pudo arrancar (${stage})`;
+  const message = `${BRAND_NAME} no pudo arrancar (${stage})`;
   window.dispatchEvent(new CustomEvent('twpp:boot-error', { detail: { stage, error: String(error?.message || error) } }));
   // Toast.show encola si el panel todavía no existe: se verá en cuanto se monte.
   toast(message);
-  console.error(`%c[Twitch++]%c ${message}:`, 'color:#ff5c5c;font-weight:bold', 'color:inherit', error);
+  console.error(`%c[${BRAND_NAME}]%c ${message}:`, 'color:#ff5c5c;font-weight:bold', 'color:inherit', error);
 }
 
 export function setFeature(id, value) {

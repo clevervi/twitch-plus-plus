@@ -45,7 +45,7 @@ describe('entrada en el menú de usuario', () => {
     assert.notEqual(fab, 'none', 'sin entrada montada el FAB no puede desaparecer');
   });
 
-  it('inyecta Twitch++ en el menú, abre el panel y retira el FAB', async () => {
+  it('inyecta Streamline en el menú, abre el panel y retira el FAB', async () => {
     await page.evaluate(() => {
       const toggle = document.querySelector('[data-a-target="user-menu-button"]');
       toggle.setAttribute('aria-haspopup', 'menu');
@@ -89,13 +89,15 @@ describe('entrada en el menú de usuario', () => {
       return {
         existe: Boolean(item),
         texto: item?.textContent?.trim() || '',
+        marca: Boolean(item?.querySelector('.twpp-menu-mark svg')),
         hijaDirecta: item?.parentElement === document.getElementById('fake-user-menu'),
         fab: getComputedStyle(shadow.querySelector('.fab')).display,
         panelOculto: shadow.querySelector('.panel').hidden,
       };
     });
     assert.equal(inyectada.existe, true, 'la entrada aparece al abrir el menú');
-    assert.match(inyectada.texto, /Twitch\+\+/);
+    assert.match(inyectada.texto, /Streamline/);
+    assert.equal(inyectada.marca, true, 'la entrada lleva el doble chevrón');
     assert.equal(inyectada.hijaDirecta, true, 'la entrada se inserta en la capa del menú, no dentro de una fila');
     assert.equal(inyectada.fab, 'none', 'con la entrada montada el FAB sobra');
     assert.equal(inyectada.panelOculto, true);

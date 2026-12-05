@@ -23,13 +23,14 @@ export const PANEL_CSS = `
 
   .fab {
     width: 40px; height: 40px; border: none; border-radius: 50%;
-    background: #9147ff; color: #fff; font-size: 15px; font-weight: 800;
-    letter-spacing: -1px; cursor: pointer; padding: 0;
+    background: #9147ff; color: #fff; cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center;
     box-shadow: 0 3px 12px rgba(0, 0, 0, .45);
     opacity: .55; pointer-events: auto;
     transform: scale(1);
     transition: opacity .22s ease, transform .22s ease, background .18s ease;
   }
+  .fab svg { width: 20px; height: 20px; display: block; }
   .fab.awake, .fab.reveal { opacity: .75; transform: scale(1.02); }
   .fab.flash { opacity: .9; transform: scale(1.06); }
   .fab.near { opacity: 1; transform: scale(1.08); background: #a970ff; }
@@ -99,8 +100,17 @@ export const PANEL_CSS = `
     min-height: 44px; padding: 7px 8px 7px 12px;
     background: var(--bg); border-bottom: 1px solid var(--border);
   }
-  .brand { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-  .brand .plus { color: var(--accent); }
+  .brand {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 14px; font-weight: 700; letter-spacing: -.01em;
+  }
+  .brand-mark {
+    width: 20px; height: 20px; border-radius: 4px;
+    background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+  }
+  .brand-mark svg { width: 14px; height: 14px; display: block; }
   .head-right { display: flex; align-items: center; gap: 6px; }
   .ver { font-size: 11px; color: var(--muted); user-select: text; }
   .close {

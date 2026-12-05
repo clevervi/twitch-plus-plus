@@ -21,6 +21,7 @@ import { ChatPause } from '../features/chat-pause.js';
 import { estaEnDirecto } from '../features/live-return.js';
 import { VERSION } from '../core/version.js';
 import { currentUsername, isDarkTheme } from '../core/twitch.js';
+import { BRAND_NAME, BRAND_SVG } from '../core/brand.js';
 import { describe } from './descriptions.js';
 import { attachUserMenu, ensureUserMenuEntry } from './menu.js';
 import { PANEL_CSS } from './panel-css.js';
@@ -367,7 +368,7 @@ function build() {
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
         <header class="head">
-          <span class="brand" id="panel-title">Twitch<span class="plus">++</span></span>
+          <span class="brand" id="panel-title"><span class="brand-mark" aria-hidden="true">${BRAND_SVG}</span>${BRAND_NAME}</span>
           <span class="head-right">
             <span class="ver">v${VERSION}</span>
             <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">
@@ -392,7 +393,7 @@ function build() {
         </div>
         <footer class="foot"><span id="active"></span> · Alt+Shift+T · Esc cierra</footer>
       </section>
-      <button class="fab" id="fab" type="button" title="Twitch++" aria-label="Abrir panel de Twitch++" aria-expanded="false" aria-controls="panel">++</button>
+      <button class="fab" id="fab" type="button" title="${BRAND_NAME}" aria-label="Abrir panel de ${BRAND_NAME}" aria-expanded="false" aria-controls="panel">${BRAND_SVG}</button>
     </div>`;
 
   (document.body || document.documentElement).appendChild(host);
@@ -829,7 +830,7 @@ export function togglePanel(force) {
   const open = typeof force === 'boolean' ? force : panel.hidden;
   panel.hidden = !open;
   fab.setAttribute('aria-expanded', String(open));
-  fab.setAttribute('aria-label', open ? 'Cerrar panel de Twitch++' : 'Abrir panel de Twitch++');
+  fab.setAttribute('aria-label', open ? `Cerrar panel de ${BRAND_NAME}` : `Abrir panel de ${BRAND_NAME}`);
   if (open) {
     prevFocus = document.activeElement;
     applyTheme();
@@ -925,7 +926,7 @@ export function sync() {
   }
   if (fab) {
     fab.classList.toggle('active', ChatPause.isActive());
-    fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+    fab.title = ChatPause.isActive() ? `${BRAND_NAME} — chat pausado` : `${BRAND_NAME} (Alt+Shift+T)`;
   }
   if (refs?.active) {
     const active = list.filter((feature) => feature.active).length;
@@ -1028,7 +1029,7 @@ function runDiagnostics() {
   console.table(statuses());
   console.table(selectorReport());
   if (errors.length) console.table(errors);
-  console.log('[Twitch++] informe:\n' + texto);
+  console.log(`[${BRAND_NAME}] informe:\n` + texto);
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(texto).then(() => toast('Informe copiado')).catch(() => {});
   }
@@ -1046,7 +1047,7 @@ function runDisableAll() {
 }
 
 function runReset() {
-  if (!window.confirm('¿Resetear toda la configuración de Twitch++?')) return;
+  if (!window.confirm(`¿Resetear toda la configuración de ${BRAND_NAME}?`)) return;
   resetStore();
   setDebug(!!get('debug'));
   applyAll();
