@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.0 — 2026-12-05
+
+### Mejora
+- **Panel integrado en Twitch**: se abre desde el menú de usuario y se acopla a la columna del chat, sin tapar el vídeo ni provocar reflow.
+- **Ajustes rápidos**: presets y los ajustes más usados por defecto; Avanzado queda plegado.
+- **Estética nativa**: tokens, tipografía, controles y temas claro/oscuro de Twitch; el FAB solo queda como respaldo.
+- **Foco y teclado**: foco atrapado, cierre con Esc y vuelta al botón de usuario.
+- **Búsqueda**: estado vacío cuando no hay coincidencias y seguimiento del tema sin cambiar de ruta.
+### Corrección
+- **Menú de usuario**: la entrada se inserta en la capa real aunque Twitch anide las filas y no se cuela en submenús.
+- **Respaldo del FAB**: vuelve si el menú declarado no muestra la entrada.
+### Selectores
+- Raíz del chat, side-nav, menú de usuario y pausa actualizados con los selectores vivos de Twitch.
+- `catalog.json` revisión 8: las cards de la sidebar prueban primero `.side-nav-card`.
+- Los selectores opcionales ya no cuentan como rotos.
+### Diagnóstico
+- La sonda no ejecuta features con efectos reales.
+- El informe distingue features omitidas y selectores opcionales.
+### Tests
+- 307 unitarios + 111 de navegador.
+
 ## 2.2.30 — 2026-10-31
 
 ### Corrección
