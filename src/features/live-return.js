@@ -267,6 +267,7 @@ defineFeature({
   label: 'Volver cuando el canal vuelva a emitir',
   section: 'auto',
   default: false,
+  sideEffects: true,
   interval: 5000,
   tick: comprobar,
   onEnable: arrancar,

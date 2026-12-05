@@ -130,24 +130,31 @@
         stats.innerHTML =
           '<span>features <b class="' +
           (summary.featuresOk === summary.featuresTotal ? 'ok' : 'warn') +
-          '">' + summary.featuresOk + '/' + summary.featuresTotal + '</b></span>' +
+          '">' + summary.featuresOk + '/' + summary.featuresTotal + '</b>' +
+          (summary.featuresSkipped ? ' <span class="dim">(+' + summary.featuresSkipped + ' omitidas)</span>' : '') +
+          '</span>' +
           '<span>selectores <b class="' + (summary.selectorsOk === summary.selectorsTotal ? 'ok' : 'bad') + '">' +
           summary.selectorsOk + '/' + summary.selectorsTotal + '</b></span>' +
           '<span>errores <b class="' + (data.errors.length ? 'bad' : 'ok') + '">' + data.errors.length + '</b></span>';
 
         const brokenFeatures = data.features.filter((f) => f.errors > 0);
-        const brokenSelectors = data.selectors.filter((row) => !row.ok);
+        const brokenSelectors = data.selectors.filter((row) => !row.ok && !row.optional);
 
         let html = '';
         if (brokenFeatures.length) html += table('Features con errores', ['feature', 'errores'], brokenFeatures.map((f) => row([f.id, String(f.errors)])));
         if (brokenSelectors.length)
-          html += table('Selectores sin resolver', ['clave', 'candidatos', 'falla desde'], brokenSelectors.map((r) => row([r.key, String(r.total), r.matched || '—'])));
+          html += table('Selectores sin resolver', ['clave', 'candidatos', 'falla desde'], brokenSelectors.map((r) => row([r.key, String(r.total), r.candidato || '—'])));
         if (data.errors.length) html += table('Errores', ['ámbito', 'mensaje'], data.errors.slice(0, 12).map((e) => row([e.scope, e.message])));
         if (!html) html = '<p class="ok">Todo correcto con este snapshot.</p>';
 
         html += '<details><summary>Ver todo (' + data.features.length + ' features, ' + data.selectors.length + ' selectores)</summary>';
-        html += table('Features', ['id', 'activa', 'con tick', 'bloqueada', 'errores'], data.features.map((f) => row([f.id, tick(f.active), dash(f.hasTick), tick(f.blocked), String(f.errors)])));
-        html += table('Selectores', ['clave', 'ok', 'selector que funciona', 'candidatos'], data.selectors.map((r) => row([r.key, tick(r.ok), r.matched || '—', String(r.total)])));
+        html += table('Features', ['id', 'activa', 'con tick', 'bloqueada', 'omitida', 'errores'], data.features.map((f) => row([f.id, tick(f.active), dash(f.hasTick), tick(f.blocked), tick(f.skipped), String(f.errors)])));
+        html += table('Selectores', ['clave', 'ok', 'selector que funciona', 'candidatos'], data.selectors.map((r) => row([
+          r.key,
+          r.ok ? tick(true) : r.optional ? '<span class="dim">opcional</span>' : tick(false),
+          r.candidato || '—',
+          String(r.total),
+        ])));
         html += '</details>';
 
         results.innerHTML = html;
@@ -160,8 +167,10 @@
 
       function buildReport(data) {
         const lines = ['Twitch++ · informe de sonda', `fecha: ${data.at}`, `url: ${data.url}`, ''];
-        for (const f of data.features) lines.push(`feature ${f.id}: ${f.errors ? 'ERRORES ' + f.errors : 'ok'}${f.blocked ? ' (bloqueada)' : ''}`);
-        for (const r of data.selectors) lines.push(`selector ${r.key}: ${r.ok ? 'ok (' + r.matched + ')' : 'SIN RESOLVER'}`);
+        for (const f of data.features)
+          lines.push(`feature ${f.id}: ${f.errors ? 'ERRORES ' + f.errors : 'ok'}${f.blocked ? ' (bloqueada)' : ''}${f.skipped ? ' (omitida: efectos reales)' : ''}`);
+        for (const r of data.selectors)
+          lines.push(`selector ${r.key}: ${r.ok ? 'ok (' + (r.candidato || '—') + ')' : r.optional ? 'opcional sin resolver' : 'SIN RESOLVER'}`);
         for (const e of data.errors) lines.push(`error ${e.scope}: ${e.message}`);
         return lines.join('\n');
       }

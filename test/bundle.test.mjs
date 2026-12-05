@@ -68,7 +68,9 @@ test('el bundle activa las features con default sin tocar el <html>', () => {
 test('los hooks declarados en el header son los que necesita el repo', () => {
   const code = readFileSync(BUNDLE, 'utf8');
   for (const token of [
-    '// @match        https://*.twitch.tv/*',
+    '// @match        https://www.twitch.tv/*',
+    '// @match        https://twitch.tv/*',
+    '// @match        https://m.twitch.tv/*',
     '@grant        GM_xmlhttpRequest',
     '@connect      raw.githubusercontent.com',
     '@connect      gql.twitch.tv',
@@ -145,7 +147,9 @@ test('la sonda fuerza todas las features y restaura la config', () => {
   const data = sandbox.TwitchPP.diagnostics.probe();
   assert.equal(data.features.length >= 15, true);
   assert.equal(data.selectors.length >= 12, true);
-  assert.equal(data.summary.featuresTotal, data.features.length);
+  assert.equal(data.summary.featuresTotal + data.summary.featuresSkipped, data.features.length);
+  assert.equal(data.features.filter((f) => f.skipped).length, data.summary.featuresSkipped);
+  assert.ok(data.summary.featuresSkipped >= 1, 'la sonda no debe ejecutar features con efectos reales');
   assert.equal(data.summary.selectorsOk <= data.summary.selectorsTotal, true);
   assert.equal(typeof data.summary.featuresOk, 'number');
 

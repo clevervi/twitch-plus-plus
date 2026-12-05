@@ -213,6 +213,7 @@ defineFeature({
   label: 'Reconectar si se corta el directo',
   section: 'auto',
   default: false,
+  sideEffects: true,
   onEnable: arrancar,
   onDisable: parar,
   onRoute: reiniciar,

@@ -7,6 +7,7 @@ import { debounce, onIdle, throttle } from './dom.js';
 import { log, track } from './log.js';
 import { contar, registrarTick } from './perf.js';
 import { tickAll } from './registry.js';
+import { select } from './selectors.js';
 import { emit } from './bus.js';
 
 const HEARTBEAT = 400;
@@ -51,6 +52,10 @@ function run() {
   lastRunTime = now;
   running = true;
   try {
+    // Reenganchar en cada latido cubre el caso de que Twitch sustituya una
+    // raíz sin cambiar de ruta. Son tres `querySelector` cada 400 ms, mucho
+    // más barato que el escaneo que hacen las features.
+    attachTargets();
     registrarTick();
     tickAll(now);
     runTasks(now);
@@ -76,11 +81,23 @@ let observedTargets = new Set();
 
 function attachTargets() {
   if (!observer || typeof document === 'undefined') return;
+
+  // Las raíces vivas de Twitch no son las que estaban cuando se escribió esto:
+  // `[data-a-target="side-nav-bar"]` y `[data-a-target="chat-room-component-layout"]`
+  // devuelven 0 nodos. Se resuelven por el registro central para que un cambio
+  // de Twitch o del catálogo remoto se arregle en un solo sitio.
+  const chatRoot = select('chat.root', document, { track: false });
   const targets = [
-    document.querySelector('[data-a-target="side-nav-bar"]'),
-    document.querySelector('[data-a-target="video-player"]'),
-    document.querySelector('[data-a-target="chat-room-component-layout"]'),
+    select('sideNav.root', document, { track: false }),
+    chatRoot || select('chat.container', document, { track: false }),
+    select('player', document, { track: false }),
   ].filter(Boolean);
+
+  // Un nodo reemplazado por Twitch deja de estar conectado. Si no se retira,
+  // el Set crece durante toda la sesión y conserva DOM muerto.
+  for (const target of observedTargets) {
+    if (!target.isConnected) observedTargets.delete(target);
+  }
 
   for (const target of targets) {
     if (!observedTargets.has(target)) {

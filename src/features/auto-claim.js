@@ -62,6 +62,7 @@ defineFeature({
   label: 'Auto Channel Points',
   section: 'auto',
   default: true,
+  sideEffects: true,
   interval: 1200,
   settings: [
     { key: 'claimDryRun', label: 'Solo detectar (no pulsar)', type: 'bool', default: false },

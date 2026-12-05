@@ -235,6 +235,7 @@ defineFeature({
   label: 'No saltar automáticamente a la raid',
   section: 'auto',
   default: false,
+  sideEffects: true,
   onEnable: arrancar,
   onDisable: parar,
   onRoute: enRuta,

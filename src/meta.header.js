@@ -10,7 +10,9 @@
 // @downloadURL  %RAW%/dist/twitch-plus-plus.user.js
 // @updateURL    %RAW%/dist/twitch-plus-plus.user.js
 // @icon         data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%239147ff'/><text x='16' y='23' text-anchor='middle' font-size='20' font-weight='800' fill='%23fff' letter-spacing='-1'>++</text></svg>
-// @match        https://*.twitch.tv/*
+// @match        https://www.twitch.tv/*
+// @match        https://twitch.tv/*
+// @match        https://m.twitch.tv/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue

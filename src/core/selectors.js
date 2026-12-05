@@ -13,6 +13,11 @@ const BASE = {
     '[data-test-selector="chat-scrollable-area__message-container"]',
     '.chat-scrollable-area__message-container',
   ],
+  'chat.root': [
+    '[data-test-selector="chat-room-component-layout"]',
+    '.chat-room-component-layout',
+    '[data-a-target="chat-room-component-layout"]',
+  ],
   'chat.line': ['[data-a-target="chat-line-message"]', '.chat-line__message'],
   'chat.username': ['.chat-line__username', '[data-a-target="chat-message-username"]'],
   'chat.input': [
@@ -23,9 +28,9 @@ const BASE = {
     '.chat-input__textarea [contenteditable="true"]',
     '[data-a-target="chat-input"] textarea',
   ],
-  'sideNav.root': ['[data-a-target="side-nav-bar"]', '.side-nav', '[data-test-selector="side-nav"]'],
-  'sideNav.card': ['[data-a-target="side-nav-card"]', '.side-nav-card'],
-  'sideNav.group': ['[data-a-target="side-nav-bar"] .tw-transition-group', '.side-nav .tw-transition-group', '.side-nav__section'],
+  'sideNav.root': ['.side-nav', '[data-test-selector="side-nav"]', '[data-a-target="side-nav-bar"]'],
+  'sideNav.card': ['.side-nav-card', '[data-a-target="side-nav-card"]'],
+  'sideNav.group': ['.side-nav .tw-transition-group', '.side-nav__section', '[data-a-target="side-nav-bar"] .tw-transition-group'],
   'sideNav.more': [
     '[data-a-target="side-nav-more"]',
     'button[data-a-target="side-nav-show-more-button"]',
@@ -38,13 +43,14 @@ const BASE = {
     'button[aria-label*="more" i]',
   ],
   'sideNav.link': [
-    '[data-a-target="side-nav-link"]',
-    '[data-a-target="side-nav-card-link"]',
+    '.side-nav-card a',
+    'a.side-nav-card',
+    '.side-nav a[href^="/"]',
     'a[data-test-selector="followed-channel"]',
     'a[data-test-selector="recommended-channel"]',
+    '[data-a-target="side-nav-link"]',
+    '[data-a-target="side-nav-card-link"]',
     'a.side-nav-card__link',
-    '.side-nav-card a',
-    '.side-nav a[href^="/"]',
   ],
   'player': ['[data-a-target="video-player"]', '.video-player', '.persistent-player'],
   'topNav': ['[data-a-target="top-nav-container"]', '.top-nav'],
@@ -61,14 +67,15 @@ const BASE = {
   'claimBonus': [
     'button:has([data-test-selector="claimable-bonus-icon"])',
     'button:has(.claimable-bonus__icon)',
-    '[data-a-target="community-points-summary"] button[aria-label*="Bonus" i]',
     '[data-test-selector="community-points-summary"] button[aria-label*="Bonus" i]',
-    '[data-a-target="community-points-summary"] button[aria-label*="bonificación" i]',
     '[data-test-selector="community-points-summary"] button[aria-label*="bonificación" i]',
+    '[data-a-target="community-points-summary"] button[aria-label*="Bonus" i]',
+    '[data-a-target="community-points-summary"] button[aria-label*="bonificación" i]',
     '.claimable-bonus__icon',
     '[data-test-selector="claimable-bonus-icon"]',
   ],
   'pauseChat': [
+    '[data-a-target="chat-pause-menu"]',
     'button[data-a-target="chat-pause-button"]',
     '[data-test-selector="chat-pause-button"]',
     'button[aria-label*="pause chat" i]',
@@ -80,8 +87,30 @@ const BASE = {
   ],
   'upNext': ['[data-a-target="up-next-queue"]', '.up-next-queue', '[data-test-selector="up-next-queue"]', '[class*="up-next-queue"]'],
   'stories': ['[data-a-target="stories-tray"]', '.stories-tray', '[data-test-selector="stories-tray"]', '[class*="stories-tray"]'],
-  'userMenu': ['[data-a-target="user-menu-toggle"]', '[data-a-target="user-menu-button"]'],
+  'userMenu': [
+    '[data-test-selector="user-menu__toggle"]',
+    '[data-a-target="user-menu-toggle"]',
+    '[data-a-target="user-menu-button"]',
+  ],
 };
+
+/**
+ * Claves que pueden faltar sin que nada esté roto: el cofre solo existe cuando
+ * hay bonificación, el botón de pausa solo dentro del menú de ajustes, el menú
+ * de usuario no está si Twitch aún no lo ha montado. `brokenSelectors()` las
+ * ignora para que el diagnóstico no grite por algo normal.
+ */
+const OPTIONAL = new Set([
+  'chat.root',
+  'sideNav.group',
+  'sideNav.more',
+  'claimBonus',
+  'pauseChat',
+  'channelPoints',
+  'upNext',
+  'stories',
+  'userMenu',
+]);
 
 const MAX_CANDIDATES = 8;
 const MAX_LENGTH = 300;
@@ -127,31 +156,41 @@ function degradado(ficha) {
 /**
  * Ordena los candidatos por confianza, no por llegada.
  *
- * 1. Los que ya han acertado, por número de aciertos. Es la prueba de que el
+ * 1. Los que han fallado pero aún no agotan la racha, delante: están a prueba
+ *    y merecen sus tres intentos antes de perder el sitio.
+ * 2. Los que ya han acertado, por número de aciertos. Es la prueba de que el
  *    candidato engancha lo que debe.
- * 2. Los que no tienen historial, en su orden original. Sin datos no se
+ * 3. Los que no tienen historial, en su orden original. Sin datos no se
  *    inventa nada: el comportamiento del primer arranque es idéntico al de
  *    siempre, con los remotos delante.
- * 3. Los que llevan tres fallos seguidos, al final. Siguen probándose, pero
+ * 4. Los que llevan tres fallos seguidos, al final. Siguen probándose, pero
  *    ya no pueden tapar a los que funcionan.
  */
 function ordenar(fichas) {
   const probados = [];
   const nuevos = [];
+  const aPrueba = [];
   const caidos = [];
   fichas.forEach((registro) => {
     if (degradado(registro)) caidos.push(registro);
     else if (registro.aciertos > 0) probados.push(registro);
+    else if (registro.rachaFallos > 0) aPrueba.push(registro);
     else nuevos.push(registro);
   });
   probados.sort((a, b) => b.aciertos - a.aciertos);
-  return [...probados, ...nuevos, ...caidos].map((registro) => registro.selector);
+  // Un candidato que ya falló alguna vez sigue a prueba hasta agotar la racha:
+  // se le dan tres intentos antes de dar por buena la alternativa. Si no, un
+  // fallo transitorio (el DOM aún no estaba montado) lo enterraba para siempre.
+  return [...aPrueba, ...probados, ...nuevos, ...caidos].map((registro) => registro.selector);
 }
 
 function list(key) {
   const entry = state.get(key);
   if (!entry) return [];
-  const todos = entry.remote.concat(entry.local);
+  // El catálogo remoto suele repetir selectores que ya están en local. Sin
+  // deduplicar, el mismo selector se prueba dos veces y acumula el doble de
+  // fallos, así que la salud deja de ser comparable.
+  const todos = [...new Set(entry.remote.concat(entry.local))];
   // `ordenar` trabaja con las fichas, no con las cadenas: el criterio es el
   // historial de cada candidato, que vive en la ficha.
   return ordenar(todos.map((selector) => ficha(key, selector)));
@@ -179,15 +218,17 @@ export function candidates(key) {
 
 export function select(key, root = document, { track = true } = {}) {
   const candidatos = list(key);
-  for (const selector of candidatos) {
+  for (let i = 0; i < candidatos.length; i += 1) {
+    const selector = candidatos[i];
     try {
       const found = root.querySelector(selector);
       if (found) {
-        if (track) anotar(key, selector, true);
-        // Los que están por detrás cuentan como fallo: no resolvieron, y con
-        // el tiempo un candidato que siempre encaja primero deja de hacerlo.
-        for (const otro of candidatos) {
-          if (otro !== selector && track) anotar(key, otro, false);
+        if (track) {
+          // Solo fallan los candidatos que se han probado ANTES del ganador.
+          // Los de detrás ni siquiera se han consultado: penalizarlos era lo
+          // que marcaba como "degradado" un selector de respaldo válido.
+          for (let j = 0; j < i; j += 1) anotar(key, candidatos[j], false);
+          anotar(key, selector, true);
         }
         return found;
       }
@@ -300,25 +341,35 @@ export function snapshot() {
 export function selectorReport(root = document) {
   return [...state.keys()].map((key) => {
     const entry = state.get(key);
-    // `ok` significa "resuelve contra este DOM", que es lo que necesita saber
-    // quien lee el informe. Se resuelve con track:false para no contaminar el
-    // historial con una comprobación de diagnóstico.
-    const ok = select(key, root, { track: false }) !== null;
     const porCandidato = list(key).map((selector) => {
       const registro = salud.get(key)?.get(selector);
+      let resuelve = false;
+      try {
+        resuelve = root.querySelector(selector) !== null;
+      } catch {
+        /* selector inválido: no resuelve */
+      }
       return {
         selector,
         remoto: entry.remote.includes(selector),
+        resuelve,
         aciertos: registro?.aciertos ?? 0,
         fallos: registro?.fallos ?? 0,
         degradado: registro ? degradado(registro) : false,
         ultimoAcierto: registro?.ultimoAcierto ?? 0,
       };
     });
-    const elegido = porCandidato.find((c) => c.aciertos > 0 && !c.degradado) || porCandidato[0] || null;
+    // `candidato` es el que resuelve AHORA, no el que más aciertos acumuló en
+    // el pasado. Antes podía señalar un selector que ya no estaba en la página.
+    const elegido =
+      porCandidato.find((c) => c.resuelve) ||
+      porCandidato.find((c) => c.aciertos > 0 && !c.degradado) ||
+      porCandidato[0] ||
+      null;
     return {
       key,
-      ok,
+      ok: porCandidato.some((c) => c.resuelve),
+      optional: OPTIONAL.has(key),
       candidato: elegido?.selector ?? null,
       total: porCandidato.length,
       remoto: entry.remote.length,
@@ -327,8 +378,12 @@ export function selectorReport(root = document) {
   });
 }
 
+/**
+ * Claves requeridas que no resuelven. Las opcionales se omiten a propósito:
+ * `claimBonus` ausente no es un fallo, es que no hay bonus que reclamar.
+ */
 export function brokenSelectors(root = document) {
-  return selectorReport(root).filter((row) => !row.ok);
+  return selectorReport(root).filter((row) => !row.ok && !row.optional);
 }
 
 /** Claves cuyo candidato ganador es remoto, para ver qué ha cambiado de golpe. */

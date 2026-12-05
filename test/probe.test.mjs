@@ -144,4 +144,30 @@ describe('probe', () => {
     assert.ok(fila, 'la feature aparece en el informe');
     assert.equal(fila.hasTick, true);
   });
+
+  it('no ejecuta features con efectos reales y las deja como estaban', () => {
+    conDom();
+    let ticks = 0;
+    const id = `probeEfecto${++contador}`;
+    defineFeature({
+      id,
+      label: 'Efecto',
+      default: true,
+      sideEffects: true,
+      tick() {
+        ticks += 1;
+      },
+    });
+    storeSet(id, true);
+    apply(id);
+
+    const data = probe();
+    const fila = data.features.find((f) => f.id === id);
+
+    assert.equal(ticks, 0, 'la sonda no debe pulsar ni navegar');
+    assert.equal(fila.skipped, true);
+    assert.equal(fila.active, false);
+    assert.equal(data.summary.featuresSkipped >= 1, true);
+    assert.equal(storeGet(id), true, 'y la preferencia del usuario se conserva');
+  });
 });
