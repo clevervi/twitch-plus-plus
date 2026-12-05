@@ -1,7 +1,7 @@
 {
-  "version": "2.4.2",
+  "version": "2.4.3",
   "script": "https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js",
   "homepage": "https://github.com/clevervi/twitch-plus-plus",
-  "publishedAt": "2026-12-05T06:28:15.312Z",
-  "notes": "Corrección\n**Diagnóstico contextual**: `chat.line`, `chat.username` y `viewerCount` ya no aparecen como rotos en canales offline; en `m.twitch.tv` tampoco se exigen los selectores de escritorio.\n**Arranque medido de verdad**: `bootReport` separa `waitMs`, `stylesMs`, `uiMs` y `scriptMs`. El presupuesto de 150 ms y el aviso de arranque lento usan solo el trabajo del script, no la espera a `DOMContentLoaded`.\n**Conexión**: el login se escapa antes de entrar en el `innerHTML` del panel.\nTests\n309 unitarios + 112 de navegador."
+  "publishedAt": "2026-12-05T07:45:02.822Z",
+  "notes": "Corrección\n**Buscador de chat en tema claro**: deja de usar colores fijos oscuros y usa los tokens de Twitch; la barra, el input, el contador y el borde de coincidencia se adaptan al tema.\n**Badge de viewer analytics**: usa el texto del tema y verdes/rojos con más contraste en claro.\nTest de navegador nuevo para comprobar los colores en ambos temas.\nTests\n309 unitarios + 113 de navegador."
 }
