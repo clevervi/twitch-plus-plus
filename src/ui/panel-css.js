@@ -134,6 +134,12 @@ export const PANEL_CSS = `
   .body::-webkit-scrollbar { width: 6px; }
   .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
+  .empty {
+    padding: 28px 12px; text-align: center;
+    color: var(--muted); font-size: 12.5px;
+  }
+  .empty[hidden] { display: none; }
+
   .section { border-bottom: 1px solid var(--border); }
   .section:last-child { border-bottom: 0; }
   .section-title {

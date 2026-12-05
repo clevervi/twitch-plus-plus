@@ -206,16 +206,26 @@ describe('buscador del panel', () => {
     assert.ok(porAncho.abiertas.includes('sidebar'));
 
     await buscar('zzzz');
-    const sinResultados = await page.evaluate(
-      () => window.__twpp.shadow.querySelector('.section[data-section="chat"]').style.display,
-    );
-    assert.equal(sinResultados, 'none');
+    const sinResultados = await page.evaluate(() => {
+      const { shadow } = window.__twpp;
+      return {
+        chat: shadow.querySelector('.section[data-section="chat"]').style.display,
+        vacio: shadow.getElementById('empty').hidden,
+      };
+    });
+    assert.equal(sinResultados.chat, 'none');
+    assert.equal(sinResultados.vacio, false, 'sin coincidencias se explica, no queda un hueco');
 
     await buscar('');
-    const restaurado = await page.evaluate(
-      () => [...window.__twpp.shadow.querySelectorAll('.section:not(.collapsed)')].map((s) => s.dataset.section),
-    );
-    assert.deepEqual(restaurado, ['quick'], 'al limpiar vuelve la sección que estaba abierta');
+    const restaurado = await page.evaluate(() => {
+      const { shadow } = window.__twpp;
+      return {
+        abiertas: [...shadow.querySelectorAll('.section:not(.collapsed)')].map((s) => s.dataset.section),
+        vacio: shadow.getElementById('empty').hidden,
+      };
+    });
+    assert.deepEqual(restaurado.abiertas, ['quick'], 'al limpiar vuelve la sección que estaba abierta');
+    assert.equal(restaurado.vacio, true);
   });
 });
 

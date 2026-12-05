@@ -6499,6 +6499,12 @@ const PANEL_CSS = `
   .body::-webkit-scrollbar { width: 6px; }
   .body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 
+  .empty {
+    padding: 28px 12px; text-align: center;
+    color: var(--muted); font-size: 12.5px;
+  }
+  .empty[hidden] { display: none; }
+
   .section { border-bottom: 1px solid var(--border); }
   .section:last-child { border-bottom: 0; }
   .section-title {
@@ -6779,6 +6785,7 @@ const NODE = {
   search: 'search',
   preset: 'preset',
   body: 'body',
+  empty: 'empty',
   note: 'note',
   pause: 'pause',
   close: 'close',
@@ -6912,7 +6919,7 @@ function sectionsHtml() {
     ...SECTIONS.filter((section) => section.id !== 'advanced'),
     ...SECTIONS.filter((section) => section.id === 'advanced'),
   ];
-  return order
+  return `<p class="empty" id="empty" hidden>No hay ajustes que coincidan.</p>${order
     .map((section) => {
       const body = sectionBody(section);
       if (!body) return '';
@@ -6922,7 +6929,7 @@ function sectionsHtml() {
         <div class="section-body">${body}</div>
       </div>`;
     })
-    .join('');
+    .join('')}`;
 }
 
 /**
@@ -7180,6 +7187,7 @@ function observeTheme() {
 function applySearch() {
   if (!shadow) return;
   const query = (node('search')?.value || '').toLowerCase().trim();
+  let conResultados = 0;
   for (const section of shadow.querySelectorAll('.section')) {
     let visible = 0;
     for (const row of section.querySelectorAll('[data-search]')) {
@@ -7188,6 +7196,7 @@ function applySearch() {
       if (match) visible += 1;
     }
     const mostrar = !query || visible > 0;
+    if (mostrar && visible > 0) conResultados += 1;
     section.style.display = mostrar ? '' : 'none';
     const title = section.querySelector('.section-title');
     if (query) {
@@ -7200,6 +7209,8 @@ function applySearch() {
       title?.setAttribute('aria-expanded', String(abrir));
     }
   }
+  const empty = node('empty');
+  if (empty) empty.hidden = !query || conResultados > 0;
 }
 
 function setNote(html) {
