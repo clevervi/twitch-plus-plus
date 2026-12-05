@@ -68,9 +68,11 @@ test('el bundle activa las features con default sin tocar el <html>', () => {
 test('los hooks declarados en el header son los que necesita el repo', () => {
   const code = readFileSync(BUNDLE, 'utf8');
   for (const token of [
+    '// @name         Streamline',
     '// @match        https://www.twitch.tv/*',
     '// @match        https://twitch.tv/*',
     '// @match        https://m.twitch.tv/*',
+    '@icon         data:image/svg+xml',
     '@grant        GM_xmlhttpRequest',
     '@connect      raw.githubusercontent.com',
     '@connect      gql.twitch.tv',
@@ -167,7 +169,7 @@ test('la sonda lista los selectores que no resuelven en el DOM actual', () => {
 test('el informe incluye versión, features, selectores y catálogo', () => {
   const sandbox = boot();
   const text = sandbox.TwitchPP.diagnostics.report();
-  assert.match(text, new RegExp(`Twitch\\+\\+ v${VERSION.replace(/\./g, '\\.')}`));
+  assert.match(text, new RegExp(`Streamline v${VERSION.replace(/\./g, '\\.')}`));
   assert.match(text, /features activas:/);
   assert.match(text, /selectores sin resolver:/);
   assert.match(text, /catálogo: rev\./);

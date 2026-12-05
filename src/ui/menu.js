@@ -1,5 +1,5 @@
 /**
- * Entrada "Twitch++" en el menú de usuario de Twitch.
+ * Entrada "Streamline" en el menú de usuario de Twitch.
  *
  * Twitch pinta ese menú en un portal fuera del botón, así que no se puede
  * inyectar hasta que está abierto. Se engancha el clic del botón, se espera a
@@ -9,6 +9,7 @@
 import { log } from '../core/log.js';
 import { select } from '../core/selectors.js';
 import { isTwitchPage } from '../core/twitch.js';
+import { BRAND_NAME, BRAND_SVG } from '../core/brand.js';
 
 const ITEM_ATTR = 'data-twpp-menu-entry';
 const STYLE_ID = 'twpp-menu-style';
@@ -82,7 +83,7 @@ function findMenu() {
   if (controlled) return controlled;
 
   // Si el usuario abre "Idioma" u otro submenú, el genérico podría inyectar
-  // Twitch++ dentro de él. La capa principal manda mientras siga abierta.
+  // Streamline dentro de él. La capa principal manda mientras siga abierta.
   const known = knownUserMenu();
   if (known) return known;
 
@@ -137,8 +138,9 @@ function ensureStyle() {
       display: inline-flex; align-items: center; justify-content: center;
       width: 20px; height: 20px; border-radius: 4px;
       background: var(--color-background-button-primary-default, #9147ff);
-      color: #fff; font-size: 10px; font-weight: 800; letter-spacing: -0.5px;
+      color: #fff;
     }
+    .twpp-menu-mark svg { width: 14px; height: 14px; display: block; }
   `;
   (document.head || document.documentElement).appendChild(style);
 }
@@ -173,7 +175,7 @@ function inject(menu) {
   item.className = 'twpp-menu-item';
   item.setAttribute(ITEM_ATTR, '');
   item.setAttribute('role', 'menuitem');
-  item.innerHTML = '<span class="twpp-menu-mark" aria-hidden="true">++</span><span>Twitch++</span>';
+  item.innerHTML = `<span class="twpp-menu-mark" aria-hidden="true">${BRAND_SVG}</span><span>${BRAND_NAME}</span>`;
   item.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -191,7 +193,7 @@ function inject(menu) {
     // en el siguiente sondeo.
     return false;
   }
-  log('entrada Twitch++ montada en el menú de usuario');
+  log(`entrada ${BRAND_NAME} montada en el menú de usuario`);
   setAvailable(true);
   return true;
 }

@@ -1,3 +1,4 @@
+import { BRAND_NAME } from './brand.js';
 import { log } from './log.js';
 
 let host = null;
@@ -14,7 +15,7 @@ export function setHost(node) {
 
 export function show(message, duration = 1800) {
   if (!host) {
-    console.info(`[Twitch++] ${message}`);
+    console.info(`[${BRAND_NAME}] ${message}`);
     log('toast (sin host):', message);
     queue.push([message, duration]);
     return;

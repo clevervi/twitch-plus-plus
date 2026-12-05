@@ -39,6 +39,9 @@ describe('el panel tiene una entrada clara y se puede cerrar', () => {
         open: !panel.hidden,
         expanded: fab.getAttribute('aria-expanded'),
         hasClose: Boolean(shadow.getElementById('close')),
+        brand: shadow.querySelector('.brand')?.textContent.trim(),
+        brandMark: Boolean(shadow.querySelector('.brand-mark svg')),
+        fabMark: Boolean(fab.querySelector('svg')),
       };
     });
 
@@ -46,6 +49,9 @@ describe('el panel tiene una entrada clara y se puede cerrar', () => {
     assert.equal(datos.open, true);
     assert.equal(datos.expanded, 'true');
     assert.equal(datos.hasClose, true);
+    assert.equal(datos.brand, 'Streamline');
+    assert.equal(datos.brandMark, true, 'la cabecera lleva el doble chevrón');
+    assert.equal(datos.fabMark, true, 'el FAB lleva el doble chevrón');
 
     const cerrado = await page.evaluate(() => {
       const { shadow } = window.__twpp;

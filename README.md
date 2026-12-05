@@ -1,4 +1,4 @@
-# Twitch++
+# Streamline
 
 Userscript de Tampermonkey para limpiar Twitch: tema OLED, sidebar compacta, chat con buscador y resaltados, analítica de viewers, auto-Channel Points, pausa de chat, guardia de raids y vuelta al canal.
 
@@ -8,16 +8,17 @@ La diferencia con un userscript de un solo archivo: **el código vive en este re
 npm run verify     # lint + idioma + build + tests (sin dependencias, sin npm install)
 npm run build      # genera dist/twitch-plus-plus.user.js y dist/latest.json
 npm run watch      # reconstruye al guardar
-npm test           # 306 tests unitarios
-npm run test:browser   # 106 tests en Chromium real (necesita npm install)
+npm test           # 307 tests unitarios
+npm run test:browser   # 111 tests en Chromium real (necesita npm install)
 ```
 
 ## Instalación
 
 1. **Instalación directa con un clic (Tampermonkey)**:
    - Abre este enlace en tu navegador (con Tampermonkey instalado):
-     **[Instalar Twitch++](https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js)**
+     **[Instalar Streamline](https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js)**
    - Tampermonkey detectará automáticamente el script y te mostrará el botón **Instalar** (o **Actualizar**).
+   - Si vienes de **Twitch++**, desinstala esa versión una vez antes de instalar Streamline. Tampermonkey identifica los scripts por `@name` + `@namespace`; al cambiar el nombre no la reconoce como la misma actualización.
 
 2. **O instalación manual**:
    - En Tampermonkey → *Crear nuevo script* (+).

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Twitch++ · sonda de features</title>
+    <title>Streamline · sonda de features</title>
     <style>
       :root { color-scheme: dark; --bg:#0e0e10; --fg:#efeff1; --dim:#adadb8; --line:#2a2a2d; --ok:#00d4aa; --bad:#ff5c5c; --warn:#ffb020; --brand:#9147ff; }
       * { box-sizing: border-box; }
@@ -37,7 +37,7 @@
   </head>
   <body>
     <header>
-      <h1>Twitch++ <span>sonda</span></h1>
+      <h1>Streamline <span>sonda</span></h1>
       <span class="grow"></span>
       <button id="load">Cargar snapshot y analizar</button>
       <button id="download" disabled>Descargar informe</button>
@@ -99,7 +99,7 @@
         const url = URL.createObjectURL(new Blob([last], { type: 'text/plain' }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'twpp-informe.txt';
+        link.download = 'streamline-informe.txt';
         link.click();
         URL.revokeObjectURL(url);
       });
@@ -166,7 +166,7 @@
       }
 
       function buildReport(data) {
-        const lines = ['Twitch++ · informe de sonda', `fecha: ${data.at}`, `url: ${data.url}`, ''];
+        const lines = ['Streamline · informe de sonda', `fecha: ${data.at}`, `url: ${data.url}`, ''];
         for (const f of data.features)
           lines.push(`feature ${f.id}: ${f.errors ? 'ERRORES ' + f.errors : 'ok'}${f.blocked ? ' (bloqueada)' : ''}${f.skipped ? ' (omitida: efectos reales)' : ''}`);
         for (const r of data.selectors)

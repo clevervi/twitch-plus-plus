@@ -1,15 +1,15 @@
 // ==UserScript==
-// @name         Twitch++
+// @name         Streamline
 // @namespace    https://github.com/clevervi
 // @version      2.3.0
-// @description  Twitch limpio, modular y autoactualizable: OLED, sidebar, chat, analítica de viewers, auto Channel Points y pausa de chat.
+// @description  Streamline — panel modular para Twitch: OLED, sidebar, chat, analítica de viewers, auto Channel Points y pausa de chat.
 // @author       clevervi
 // @license      MIT
 // @homepageURL  https://github.com/clevervi/twitch-plus-plus/blob/main/README.md
 // @supportURL   https://github.com/clevervi/twitch-plus-plus/issues
 // @downloadURL  https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js
 // @updateURL    https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js
-// @icon         data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%239147ff'/><text x='16' y='23' text-anchor='middle' font-size='20' font-weight='800' fill='%23fff' letter-spacing='-1'>++</text></svg>
+// @icon         data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%239147ff'/><path d='M8 9l7 7-7 7M16 9l7 7-7 7' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/></svg>
 // @match        https://www.twitch.tv/*
 // @match        https://twitch.tv/*
 // @match        https://m.twitch.tv/*
@@ -2157,8 +2157,21 @@ return {
 };
 })();
 
-/* ---- src/core/twitch.js ---- */
+/* ---- src/core/brand.js ---- */
 const __m14 = (function () {
+/** Identidad visible de la marca. Las URLs y las clases internas no cambian. */
+const BRAND_NAME = 'Streamline';
+
+/** Doble chevrón: el mismo símbolo en panel, menú, FAB e icono del userscript. */
+const BRAND_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M8 9l7 7-7 7M16 9l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+return {
+  BRAND_NAME: BRAND_NAME,
+  BRAND_SVG: BRAND_SVG,
+};
+})();
+
+/* ---- src/core/twitch.js ---- */
+const __m15 = (function () {
 const { qs: qs, qsAll: qsAll, isVisible: isVisible } = __m11;
 const { select: select, selectAll: selectAll } = __m3;
 
@@ -2503,17 +2516,19 @@ return {
 })();
 
 /* ---- src/core/report.js ---- */
-const __m15 = (function () {
+const __m16 = (function () {
+const { BRAND_NAME: BRAND_NAME } = __m14;
 const { status: catalogStatus } = __m9;
 const { capabilities: capabilities, storageProbe: storageProbe } = __m1;
 const { trackedErrors: trackedErrors } = __m2;
 const { snapshot: perfSnapshot } = __m10;
 const { statuses: statuses } = __m6;
 const { brokenSelectors: brokenSelectors, promovidosRemotamente: promovidosRemotamente } = __m3;
-const { currentUsername: currentUsername, isDarkTheme: isDarkTheme } = __m14;
+const { currentUsername: currentUsername, isDarkTheme: isDarkTheme } = __m15;
 const { VERSION: VERSION } = __m8;
 
 /** Informe de una línea por dato, pensado para pegar en un issue. */
+
 
 
 
@@ -2544,7 +2559,7 @@ function report() {
   const theme = isDarkTheme() ? 'oscuro' : 'claro';
 
   const lines = [
-    `Twitch++ v${VERSION}`,
+    `${BRAND_NAME} v${VERSION}`,
     `gestor de scripts: ${apis.gestor}`,
     `navegador: ${globalThis.navigator?.userAgent || 'desconocido'} · Brave: ${brave ? 'sí' : 'no'}`,
     `conexión: ${online ? 'online' : 'offline'}`,
@@ -2571,11 +2586,11 @@ return {
 })();
 
 /* ---- src/core/router.js ---- */
-const __m16 = (function () {
+const __m17 = (function () {
 const { emit: emit } = __m0;
 const { log: log } = __m2;
 const { getValue: getValue, setValue: setValue } = __m1;
-const { channelFromHref: channelFromHref } = __m14;
+const { channelFromHref: channelFromHref } = __m15;
 
 /** Detección de navegación SPA (Twitch no recarga la página al cambiar de canal). */
 
@@ -2693,7 +2708,7 @@ return {
 })();
 
 /* ---- src/core/scheduler.js ---- */
-const __m17 = (function () {
+const __m18 = (function () {
 const { debounce: debounce, onIdle: onIdle, throttle: throttle } = __m11;
 const { log: log, track: track } = __m2;
 const { contar: contar, registrarTick: registrarTick } = __m10;
@@ -2875,7 +2890,8 @@ return {
 })();
 
 /* ---- src/core/toast.js ---- */
-const __m18 = (function () {
+const __m19 = (function () {
+const { BRAND_NAME: BRAND_NAME } = __m14;
 const { log: log } = __m2;
 
 let host = null;
@@ -2892,7 +2908,7 @@ function setHost(node) {
 
 function show(message, duration = 1800) {
   if (!host) {
-    console.info(`[Twitch++] ${message}`);
+    console.info(`[${BRAND_NAME}] ${message}`);
     log('toast (sin host):', message);
     queue.push([message, duration]);
     return;
@@ -2914,7 +2930,7 @@ return {
 })();
 
 /* ---- src/core/updater.js ---- */
-const __m19 = (function () {
+const __m20 = (function () {
 const { getJson: getJson, getValue: getValue, openInTab: openInTab, setValue: setValue } = __m1;
 const { log: log } = __m2;
 const { get: storeGet } = __m5;
@@ -2999,11 +3015,11 @@ return {
 })();
 
 /* ---- src/features/chat-pause.js ---- */
-const __m20 = (function () {
+const __m21 = (function () {
 const { emit: emitBus } = __m0;
 const { isVisible: isVisible } = __m11;
 const { select: select } = __m3;
-const { show: toast } = __m18;
+const { show: toast } = __m19;
 
 /**
  * Pausa de chat.
@@ -3217,12 +3233,12 @@ return {
 })();
 
 /* ---- src/features/auto-claim.js ---- */
-const __m21 = (function () {
+const __m22 = (function () {
 const { isVisible: isVisible, qs: qs } = __m11;
 const { log: log } = __m2;
 const { defineFeature: defineFeature } = __m6;
 const { select: select, selectAll: selectAll } = __m3;
-const { show: toast } = __m18;
+const { show: toast } = __m19;
 const { get: storeGet } = __m5;
 
 /** Reclamo automático de Channel Points. */
@@ -3325,7 +3341,7 @@ return {
 })();
 
 /* ---- src/features/auto-reconnect.js ---- */
-const __m22 = (function () {
+const __m23 = (function () {
 const { log: log } = __m2;
 const { defineFeature: defineFeature, anotarMotivo: anotarMotivo, limpiarMotivo: limpiarMotivo } = __m6;
 const { selectAll: selectAll } = __m3;
@@ -3579,7 +3595,7 @@ return {
 })();
 
 /* ---- src/core/regex.js ---- */
-const __m23 = (function () {
+const __m24 = (function () {
 /**
  * Compilación de expresiones regulares que el usuario puede escribir.
  *
@@ -3659,12 +3675,12 @@ return {
 })();
 
 /* ---- src/features/chat-keywords.js ---- */
-const __m24 = (function () {
+const __m25 = (function () {
 const { defineFeature: defineFeature } = __m6;
 const { warn: warn } = __m2;
-const { compilarSeguro: compilarSeguro } = __m23;
+const { compilarSeguro: compilarSeguro } = __m24;
 const { get: storeGet, onChange: onChange } = __m5;
-const { chatContainer: chatContainer, chatLines: chatLines, messageText: messageText } = __m14;
+const { chatContainer: chatContainer, chatLines: chatLines, messageText: messageText } = __m15;
 
 /** Resalta mensajes que contienen palabras clave (por defecto o regex). */
 
@@ -3786,9 +3802,9 @@ return {
 })();
 
 /* ---- src/features/mention-highlight.js ---- */
-const __m25 = (function () {
+const __m26 = (function () {
 const { defineFeature: defineFeature } = __m6;
-const { chatContainer: chatContainer, chatLines: chatLines, currentUsername: currentUsername, messageText: messageText } = __m14;
+const { chatContainer: chatContainer, chatLines: chatLines, currentUsername: currentUsername, messageText: messageText } = __m15;
 
 /** Resalta los mensajes que te mencionan. */
 
@@ -3875,12 +3891,12 @@ return {
 })();
 
 /* ---- src/features/chat-focus.js ---- */
-const __m26 = (function () {
+const __m27 = (function () {
 const { anotarMotivo: anotarMotivo, defineFeature: defineFeature, limpiarMotivo: limpiarMotivo } = __m6;
 const { get: storeGet, onChange: onChange } = __m5;
-const { chatContainer: chatContainer, chatLines: chatLines, currentUsername: currentUsername, messageText: messageText, usernameOf: usernameOf } = __m14;
-const { buildMatcher: buildMatcher } = __m24;
-const { buildMentionPattern: buildMentionPattern } = __m25;
+const { chatContainer: chatContainer, chatLines: chatLines, currentUsername: currentUsername, messageText: messageText, usernameOf: usernameOf } = __m15;
+const { buildMatcher: buildMatcher } = __m25;
+const { buildMentionPattern: buildMentionPattern } = __m26;
 
 /** Modo concentración: deja solo las menciones y las palabras clave. */
 
@@ -4015,12 +4031,12 @@ return {
 })();
 
 /* ---- src/features/chat-search.js ---- */
-const __m27 = (function () {
+const __m28 = (function () {
 const { qs: qs } = __m11;
 const { defineFeature: defineFeature } = __m6;
-const { compilarSeguro: compilarSeguro } = __m23;
+const { compilarSeguro: compilarSeguro } = __m24;
 const { declare: declare, get: storeGet, set: storeSet } = __m5;
-const { chatContainer: chatContainer, chatLines: chatLines, messageText: messageText } = __m14;
+const { chatContainer: chatContainer, chatLines: chatLines, messageText: messageText } = __m15;
 
 /** Buscador dentro del chat: filtra, cuenta y permite saltar entre coincidencias. */
 
@@ -4232,7 +4248,7 @@ return {
 })();
 
 /* ---- src/features/clean-mode.js ---- */
-const __m28 = (function () {
+const __m29 = (function () {
 const { defineFeature: defineFeature } = __m6;
 
 defineFeature({
@@ -4266,10 +4282,10 @@ return {
 })();
 
 /* ---- src/features/dark-mode.js ---- */
-const __m29 = (function () {
+const __m30 = (function () {
 const { defineFeature: defineFeature } = __m6;
 const { get: storeGet } = __m5;
-const { isDarkTheme: isDarkTheme } = __m14;
+const { isDarkTheme: isDarkTheme } = __m15;
 
 defineFeature({
   id: 'darkMode',
@@ -4388,7 +4404,7 @@ return {
 })();
 
 /* ---- src/features/hide-blocks.js ---- */
-const __m30 = (function () {
+const __m31 = (function () {
 const { defineFeature: defineFeature } = __m6;
 
 defineFeature({
@@ -4454,7 +4470,7 @@ return {
 })();
 
 /* ---- src/features/hide-chat-extras.js ---- */
-const __m31 = (function () {
+const __m32 = (function () {
 const { defineFeature: defineFeature } = __m6;
 
 defineFeature({
@@ -4477,7 +4493,7 @@ return {
 })();
 
 /* ---- src/features/hide-extensions.js ---- */
-const __m32 = (function () {
+const __m33 = (function () {
 const { qsAll: qsAll } = __m11;
 const { log: log } = __m2;
 const { defineFeature: defineFeature } = __m6;
@@ -4717,7 +4733,7 @@ return {
 })();
 
 /* ---- src/features/hide-offline-channels.js ---- */
-const __m33 = (function () {
+const __m34 = (function () {
 const { qs: qs } = __m11;
 const { defineFeature: defineFeature } = __m6;
 const { selectAll: selectAll } = __m3;
@@ -4783,7 +4799,7 @@ return {
 })();
 
 /* ---- src/core/session.js ---- */
-const __m34 = (function () {
+const __m35 = (function () {
 /** sessionStorage con JSON: por pestaña, sobrevive a una recarga y nunca lanza. */
 function read(key) {
   try {
@@ -4817,13 +4833,13 @@ return {
 })();
 
 /* ---- src/features/live-return.js ---- */
-const __m35 = (function () {
+const __m36 = (function () {
 const { postJson: postJson } = __m1;
 const { log: log } = __m2;
 const { anotarMotivo: anotarMotivo, defineFeature: defineFeature, limpiarMotivo: limpiarMotivo } = __m6;
-const { read: leerSesion, remove: borrarSesion, write: guardarSesion } = __m34;
+const { read: leerSesion, remove: borrarSesion, write: guardarSesion } = __m35;
 const { get: storeGet } = __m5;
-const { channelFromHref: channelFromHref, isRaidUrl: isRaidUrl } = __m14;
+const { channelFromHref: channelFromHref, isRaidUrl: isRaidUrl } = __m15;
 
 /**
  * Volver al canal cuando el streamer vuelve a emitir.
@@ -5116,11 +5132,11 @@ return {
 })();
 
 /* ---- src/features/raid-guard.js ---- */
-const __m36 = (function () {
+const __m37 = (function () {
 const { log: log } = __m2;
 const { anotarMotivo: anotarMotivo, defineFeature: defineFeature, limpiarMotivo: limpiarMotivo } = __m6;
-const { read: leerSesion, remove: borrarSesion, write: guardarSesion } = __m34;
-const { channelFromHref: channelFromHref, isRaidUrl: isRaidUrl } = __m14;
+const { read: leerSesion, remove: borrarSesion, write: guardarSesion } = __m35;
+const { channelFromHref: channelFromHref, isRaidUrl: isRaidUrl } = __m15;
 
 /**
  * No dejarse llevar a la raid cuando el directo termina.
@@ -5370,7 +5386,7 @@ return {
 })();
 
 /* ---- src/features/sidebar-compact.js ---- */
-const __m37 = (function () {
+const __m38 = (function () {
 const { defineFeature: defineFeature } = __m6;
 const { get: storeGet, onChange: onChange } = __m5;
 
@@ -5433,11 +5449,11 @@ return {
 })();
 
 /* ---- src/features/sidebar-thumbnails.js ---- */
-const __m38 = (function () {
+const __m39 = (function () {
 const { log: log } = __m2;
 const { defineFeature: defineFeature, anotarMotivo: anotarMotivo, limpiarMotivo: limpiarMotivo } = __m6;
 const { get: storeGet } = __m5;
-const { channelFromCard: channelFromCard, thumbnailUrl: thumbnailUrl, visibleChannels: visibleChannels, sidebarTooltips: sidebarTooltips } = __m14;
+const { channelFromCard: channelFromCard, thumbnailUrl: thumbnailUrl, visibleChannels: visibleChannels, sidebarTooltips: sidebarTooltips } = __m15;
 
 /** Miniaturas de canal al pasar el ratón por una card de la sidebar. */
 
@@ -5821,7 +5837,7 @@ return {
 })();
 
 /* ---- src/features/theater-clean.js ---- */
-const __m39 = (function () {
+const __m40 = (function () {
 const { defineFeature: defineFeature } = __m6;
 
 defineFeature({
@@ -5855,10 +5871,10 @@ return {
 })();
 
 /* ---- src/features/viewer-analytics.js ---- */
-const __m40 = (function () {
+const __m41 = (function () {
 const { defineFeature: defineFeature } = __m6;
 const { get: storeGet } = __m5;
-const { chatContainer: chatContainer, chatLines: chatLines, usernameOf: usernameOf, viewerCount: viewerCount } = __m14;
+const { chatContainer: chatContainer, chatLines: chatLines, usernameOf: usernameOf, viewerCount: viewerCount } = __m15;
 
 /** Contador real de viewers + chatters activos por ventana deslizante. */
 
@@ -6009,7 +6025,7 @@ return {
 })();
 
 /* ---- src/features/index.js ---- */
-const __m41 = (function () {
+const __m42 = (function () {
 /**
  * Índice de features.
  *
@@ -6022,7 +6038,7 @@ return {
 })();
 
 /* ---- src/ui/descriptions.js ---- */
-const __m42 = (function () {
+const __m43 = (function () {
 /** Pista corta de qué hace cada feature. El panel la muestra bajo el label. */
 const DESCRIPTIONS = {
   darkMode: 'Fondo negro puro para el tema oscuro de Twitch.',
@@ -6059,19 +6075,21 @@ return {
 })();
 
 /* ---- src/ui/menu.js ---- */
-const __m43 = (function () {
+const __m44 = (function () {
 const { log: log } = __m2;
 const { select: select } = __m3;
-const { isTwitchPage: isTwitchPage } = __m14;
+const { isTwitchPage: isTwitchPage } = __m15;
+const { BRAND_NAME: BRAND_NAME, BRAND_SVG: BRAND_SVG } = __m14;
 
 /**
- * Entrada "Twitch++" en el menú de usuario de Twitch.
+ * Entrada "Streamline" en el menú de usuario de Twitch.
  *
  * Twitch pinta ese menú en un portal fuera del botón, así que no se puede
  * inyectar hasta que está abierto. Se engancha el clic del botón, se espera a
  * que aparezca la capa y se inserta un `menuitem` con los tokens nativos.
  * El FAB queda como respaldo: solo se oculta cuando esta entrada ya existe.
  */
+
 
 
 
@@ -6148,7 +6166,7 @@ function findMenu() {
   if (controlled) return controlled;
 
   // Si el usuario abre "Idioma" u otro submenú, el genérico podría inyectar
-  // Twitch++ dentro de él. La capa principal manda mientras siga abierta.
+  // Streamline dentro de él. La capa principal manda mientras siga abierta.
   const known = knownUserMenu();
   if (known) return known;
 
@@ -6203,8 +6221,9 @@ function ensureStyle() {
       display: inline-flex; align-items: center; justify-content: center;
       width: 20px; height: 20px; border-radius: 4px;
       background: var(--color-background-button-primary-default, #9147ff);
-      color: #fff; font-size: 10px; font-weight: 800; letter-spacing: -0.5px;
+      color: #fff;
     }
+    .twpp-menu-mark svg { width: 14px; height: 14px; display: block; }
   `;
   (document.head || document.documentElement).appendChild(style);
 }
@@ -6239,7 +6258,7 @@ function inject(menu) {
   item.className = 'twpp-menu-item';
   item.setAttribute(ITEM_ATTR, '');
   item.setAttribute('role', 'menuitem');
-  item.innerHTML = '<span class="twpp-menu-mark" aria-hidden="true">++</span><span>Twitch++</span>';
+  item.innerHTML = `<span class="twpp-menu-mark" aria-hidden="true">${BRAND_SVG}</span><span>${BRAND_NAME}</span>`;
   item.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -6257,7 +6276,7 @@ function inject(menu) {
     // en el siguiente sondeo.
     return false;
   }
-  log('entrada Twitch++ montada en el menú de usuario');
+  log(`entrada ${BRAND_NAME} montada en el menú de usuario`);
   setAvailable(true);
   return true;
 }
@@ -6362,7 +6381,7 @@ return {
 })();
 
 /* ---- src/ui/panel-css.js ---- */
-const __m44 = (function () {
+const __m45 = (function () {
 const PANEL_CSS = `
   :host { all: initial; }
   * { box-sizing: border-box; }
@@ -6388,13 +6407,14 @@ const PANEL_CSS = `
 
   .fab {
     width: 40px; height: 40px; border: none; border-radius: 50%;
-    background: #9147ff; color: #fff; font-size: 15px; font-weight: 800;
-    letter-spacing: -1px; cursor: pointer; padding: 0;
+    background: #9147ff; color: #fff; cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center;
     box-shadow: 0 3px 12px rgba(0, 0, 0, .45);
     opacity: .55; pointer-events: auto;
     transform: scale(1);
     transition: opacity .22s ease, transform .22s ease, background .18s ease;
   }
+  .fab svg { width: 20px; height: 20px; display: block; }
   .fab.awake, .fab.reveal { opacity: .75; transform: scale(1.02); }
   .fab.flash { opacity: .9; transform: scale(1.06); }
   .fab.near { opacity: 1; transform: scale(1.08); background: #a970ff; }
@@ -6464,8 +6484,17 @@ const PANEL_CSS = `
     min-height: 44px; padding: 7px 8px 7px 12px;
     background: var(--bg); border-bottom: 1px solid var(--border);
   }
-  .brand { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-  .brand .plus { color: var(--accent); }
+  .brand {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 14px; font-weight: 700; letter-spacing: -.01em;
+  }
+  .brand-mark {
+    width: 20px; height: 20px; border-radius: 4px;
+    background: var(--accent); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 0 auto;
+  }
+  .brand-mark svg { width: 14px; height: 14px; display: block; }
   .head-right { display: flex; align-items: center; gap: 6px; }
   .ver { font-size: 11px; color: var(--muted); user-select: text; }
   .close {
@@ -6641,7 +6670,7 @@ return {
 })();
 
 /* ---- src/ui/presets.js ---- */
-const __m45 = (function () {
+const __m46 = (function () {
 /** Presets: un clic y la config queda como quieres. */
 const PRESETS = {
   minimal: ['darkMode', 'cleanMode', 'autoClaim'],
@@ -6695,26 +6724,27 @@ return {
 })();
 
 /* ---- src/ui/panel.js ---- */
-const __m46 = (function () {
+const __m47 = (function () {
 const { on: onBus } = __m0;
 const { setDebug: setDebug, trackedErrors: trackedErrors } = __m2;
 const { all: allFeatures, apply: apply, applyAll: applyAll, disableAll: disableAll, SECTIONS: SECTIONS, statuses: statuses } = __m6;
-const { report: report } = __m15;
+const { report: report } = __m16;
 const { brokenSelectors: brokenSelectors, select: select, selectorReport: selectorReport } = __m3;
 const { declare: declare, exportJSON: exportJSON, get: get, importJSON: importJSON, reset: resetStore, set: set, setMany: setMany } = __m5;
 const { list: keybindList, setCombo: setCombo } = __m12;
-const { setHost: setToastHost, show: toast } = __m18;
+const { setHost: setToastHost, show: toast } = __m19;
 const { refresh: refreshCatalog, status: catalogStatus } = __m9;
-const { check: checkUpdate, install: installUpdate, shouldCheck: shouldCheck } = __m19;
-const { every: every } = __m17;
-const { ChatPause: ChatPause } = __m20;
-const { estaEnDirecto: estaEnDirecto } = __m35;
+const { check: checkUpdate, install: installUpdate, shouldCheck: shouldCheck } = __m20;
+const { every: every } = __m18;
+const { ChatPause: ChatPause } = __m21;
+const { estaEnDirecto: estaEnDirecto } = __m36;
 const { VERSION: VERSION } = __m8;
-const { currentUsername: currentUsername, isDarkTheme: isDarkTheme } = __m14;
-const { describe: describe } = __m42;
-const { attachUserMenu: attachUserMenu, ensureUserMenuEntry: ensureUserMenuEntry } = __m43;
-const { PANEL_CSS: PANEL_CSS } = __m44;
-const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m45;
+const { currentUsername: currentUsername, isDarkTheme: isDarkTheme } = __m15;
+const { BRAND_NAME: BRAND_NAME, BRAND_SVG: BRAND_SVG } = __m14;
+const { describe: describe } = __m43;
+const { attachUserMenu: attachUserMenu, ensureUserMenuEntry: ensureUserMenuEntry } = __m44;
+const { PANEL_CSS: PANEL_CSS } = __m45;
+const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m46;
 
 /**
  * Panel de control acoplado a Twitch.
@@ -6724,6 +6754,7 @@ const { PRESETS: PRESETS, PRESET_LABELS: PRESET_LABELS, idsOf: idsOf } = __m45;
  * nativos de Twitch. La entrada principal es el menú de usuario; el FAB queda
  * como respaldo cuando esa entrada no se puede montar.
  */
+
 
 
 
@@ -7085,7 +7116,7 @@ function build() {
       <div class="toasts" id="toasts" aria-live="polite"></div>
       <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
         <header class="head">
-          <span class="brand" id="panel-title">Twitch<span class="plus">++</span></span>
+          <span class="brand" id="panel-title"><span class="brand-mark" aria-hidden="true">${BRAND_SVG}</span>${BRAND_NAME}</span>
           <span class="head-right">
             <span class="ver">v${VERSION}</span>
             <button class="close" id="close" type="button" aria-label="Cerrar panel" title="Cerrar (Esc)">
@@ -7110,7 +7141,7 @@ function build() {
         </div>
         <footer class="foot"><span id="active"></span> · Alt+Shift+T · Esc cierra</footer>
       </section>
-      <button class="fab" id="fab" type="button" title="Twitch++" aria-label="Abrir panel de Twitch++" aria-expanded="false" aria-controls="panel">++</button>
+      <button class="fab" id="fab" type="button" title="${BRAND_NAME}" aria-label="Abrir panel de ${BRAND_NAME}" aria-expanded="false" aria-controls="panel">${BRAND_SVG}</button>
     </div>`;
 
   (document.body || document.documentElement).appendChild(host);
@@ -7547,7 +7578,7 @@ function togglePanel(force) {
   const open = typeof force === 'boolean' ? force : panel.hidden;
   panel.hidden = !open;
   fab.setAttribute('aria-expanded', String(open));
-  fab.setAttribute('aria-label', open ? 'Cerrar panel de Twitch++' : 'Abrir panel de Twitch++');
+  fab.setAttribute('aria-label', open ? `Cerrar panel de ${BRAND_NAME}` : `Abrir panel de ${BRAND_NAME}`);
   if (open) {
     prevFocus = document.activeElement;
     applyTheme();
@@ -7643,7 +7674,7 @@ function sync() {
   }
   if (fab) {
     fab.classList.toggle('active', ChatPause.isActive());
-    fab.title = ChatPause.isActive() ? 'Twitch++ — chat pausado' : 'Twitch++ (Alt+Shift+T)';
+    fab.title = ChatPause.isActive() ? `${BRAND_NAME} — chat pausado` : `${BRAND_NAME} (Alt+Shift+T)`;
   }
   if (refs?.active) {
     const active = list.filter((feature) => feature.active).length;
@@ -7746,7 +7777,7 @@ function runDiagnostics() {
   console.table(statuses());
   console.table(selectorReport());
   if (errors.length) console.table(errors);
-  console.log('[Twitch++] informe:\n' + texto);
+  console.log(`[${BRAND_NAME}] informe:\n` + texto);
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(texto).then(() => toast('Informe copiado')).catch(() => {});
   }
@@ -7764,7 +7795,7 @@ function runDisableAll() {
 }
 
 function runReset() {
-  if (!window.confirm('¿Resetear toda la configuración de Twitch++?')) return;
+  if (!window.confirm(`¿Resetear toda la configuración de ${BRAND_NAME}?`)) return;
   resetStore();
   setDebug(!!get('debug'));
   applyAll();
@@ -7792,7 +7823,7 @@ return {
 })();
 
 /* ---- src/app.js ---- */
-const __m47 = (function () {
+const __m48 = (function () {
 const { on: onBus } = __m0;
 const { refresh: refreshCatalog, status: catalogStatus, warm: warmCatalog } = __m9;
 const { onIdle: onIdle, ready: ready } = __m11;
@@ -7801,19 +7832,20 @@ const { bindGlobal: bindGlobal, register: registerKeybind } = __m12;
 const { setDebug: setDebug, track: track, trackedErrors: trackedErrors, warn: warn } = __m2;
 const { probe: probe } = __m13;
 const { registrarArranque: registrarArranque, reset: resetPerf, snapshot: perfSnapshot } = __m10;
-const { report: report } = __m15;
+const { report: report } = __m16;
 const { applyAll: applyAll, disableAll: disableAll, onRouteAll: onRouteAll, statuses: statuses, motivos: motivosDeInactividad } = __m6;
-const { start: startRouter, navegacion: navegacion } = __m16;
+const { start: startRouter, navegacion: navegacion } = __m17;
 const { brokenSelectors: brokenSelectors, selectorReport: selectorReport } = __m3;
-const { every: every, kick: kickScheduler, scheduleRoute: scheduleRoute, start: startScheduler } = __m17;
+const { every: every, kick: kickScheduler, scheduleRoute: scheduleRoute, start: startScheduler } = __m18;
 const { declare: declare, get: storeGet, set: storeSet, subscriptions: subscriptions } = __m5;
 const { rebuild: rebuildStyles } = __m7;
-const { show: toast } = __m18;
-const { check: checkUpdate, shouldCheck: shouldCheck } = __m19;
+const { show: toast } = __m19;
+const { check: checkUpdate, shouldCheck: shouldCheck } = __m20;
 const { VERSION: VERSION } = __m8;
-const { isTwitchPage: isTwitchPage, resetUserCache: resetUserCache } = __m14;
-const { ChatPause: ChatPause } = __m20;
-const { UI: UI } = __m46;
+const { isTwitchPage: isTwitchPage, resetUserCache: resetUserCache } = __m15;
+const { ChatPause: ChatPause } = __m21;
+const { BRAND_NAME: BRAND_NAME } = __m14;
+const { UI: UI } = __m47;
 
 /**
  * Arranque y API de diagnóstico.
@@ -7821,6 +7853,7 @@ const { UI: UI } = __m46;
  * Orden: catálogo cacheado (sin red) → estilos → features → atajos → router →
  * scheduler → UI → tareas de red (catálogo + comprobación de actualización).
  */
+
 
 
 
@@ -8025,7 +8058,7 @@ function announce() {
   const list = statuses();
   const active = list.filter((feature) => feature.active).length;
   console.info(
-    `%c[Twitch++]%c v${VERSION} · ${active}/${list.length} features activas · catálogo rev. ${catalogStatus().revision || 'local'}`,
+    `%c[${BRAND_NAME}]%c v${VERSION} · ${active}/${list.length} features activas · catálogo rev. ${catalogStatus().revision || 'local'}`,
     'color:#9147ff;font-weight:bold',
     'color:inherit',
   );
@@ -8034,11 +8067,11 @@ function announce() {
 /** Un fallo al arrancar no puede dejar al usuario sin panel ni explicación. */
 function reportBootFailure(stage, error) {
   track(`boot:${stage}`, error);
-  const message = `Twitch++ no pudo arrancar (${stage})`;
+  const message = `${BRAND_NAME} no pudo arrancar (${stage})`;
   window.dispatchEvent(new CustomEvent('twpp:boot-error', { detail: { stage, error: String(error?.message || error) } }));
   // Toast.show encola si el panel todavía no existe: se verá en cuanto se monte.
   toast(message);
-  console.error(`%c[Twitch++]%c ${message}:`, 'color:#ff5c5c;font-weight:bold', 'color:inherit', error);
+  console.error(`%c[${BRAND_NAME}]%c ${message}:`, 'color:#ff5c5c;font-weight:bold', 'color:inherit', error);
 }
 
 function setFeature(id, value) {
@@ -8072,7 +8105,7 @@ return {
 })();
 
 /* ---- src/core/bridge.js ---- */
-const __m48 = (function () {
+const __m49 = (function () {
 const { log: log } = __m2;
 
 /**
@@ -8188,9 +8221,9 @@ return {
 })();
 
 /* ---- src/index.js ---- */
-const __m49 = (function () {
-const { diagnostics: diagnostics, setFeature: setFeature, start: start } = __m47;
-const { start: startBridge } = __m48;
+const __m50 = (function () {
+const { diagnostics: diagnostics, setFeature: setFeature, start: start } = __m48;
+const { start: startBridge } = __m49;
 const { VERSION: VERSION } = __m8;
 
 /**
@@ -8216,6 +8249,6 @@ return {
 };
 })();
 
-__m49;
+__m50;
 
 })();
