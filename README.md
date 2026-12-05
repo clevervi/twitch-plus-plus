@@ -8,8 +8,8 @@ La diferencia con un userscript de un solo archivo: **el código vive en este re
 npm run verify     # lint + idioma + build + tests (sin dependencias, sin npm install)
 npm run build      # genera dist/twitch-plus-plus.user.js y dist/latest.json
 npm run watch      # reconstruye al guardar
-npm test           # 307 tests unitarios
-npm run test:browser   # 111 tests en Chromium real (necesita npm install)
+npm test           # 309 tests unitarios
+npm run test:browser   # 113 tests en Chromium real (necesita npm install)
 ```
 
 ## Instalación

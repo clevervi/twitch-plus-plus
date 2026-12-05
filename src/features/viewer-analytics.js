@@ -115,13 +115,31 @@ defineFeature({
       background: rgba(145, 71, 255, .15);
       border: 1px solid rgba(145, 71, 255, .4);
       border-radius: 4px; font-size: 11px; font-weight: 600;
-      color: #dedee3; vertical-align: middle; line-height: 1.4; white-space: nowrap;
+      color: var(--color-text-base, #efeff1);
+      vertical-align: middle; line-height: 1.4; white-space: nowrap;
     }
-    %SCOPE% .twpp-viewer-badge .twpp-viewer-total { color: #efeff1; }
+    %SCOPE% .twpp-viewer-badge .twpp-viewer-total { color: var(--color-text-base, #efeff1); }
     %SCOPE% .twpp-viewer-badge .twpp-viewer-chatters { color: #00d4aa; }
-    %SCOPE% .twpp-viewer-badge .twpp-viewer-ratio { color: #adadb8; font-weight: 400; }
+    %SCOPE% .twpp-viewer-badge .twpp-viewer-ratio {
+      color: var(--color-text-alt-2, #adadb8); font-weight: 400;
+    }
     %SCOPE% .twpp-viewer-badge.warn .twpp-viewer-ratio { color: #ffb020; }
     %SCOPE% .twpp-viewer-badge.danger .twpp-viewer-ratio { color: #ff5c5c; }
+
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge {
+      background: rgba(145, 71, 255, .12);
+      border-color: rgba(145, 71, 255, .35);
+      color: var(--color-text-base, #0e0e10);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge .twpp-viewer-total {
+      color: var(--color-text-base, #0e0e10);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge .twpp-viewer-chatters { color: #007a63; }
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge .twpp-viewer-ratio {
+      color: var(--color-text-alt-2, #53535f);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge.warn .twpp-viewer-ratio { color: #8a6d00; }
+    %SCOPE%.tw-root--theme-light .twpp-viewer-badge.danger .twpp-viewer-ratio { color: #c81e1e; }
   `,
   tick(now) {
     sweep();
