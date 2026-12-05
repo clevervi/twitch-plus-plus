@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.2 — 2026-12-05
+
+### Corrección
+- **Diagnóstico contextual**: `chat.line`, `chat.username` y `viewerCount` ya no aparecen como rotos en canales offline; en `m.twitch.tv` tampoco se exigen los selectores de escritorio.
+- **Arranque medido de verdad**: `bootReport` separa `waitMs`, `stylesMs`, `uiMs` y `scriptMs`. El presupuesto de 150 ms y el aviso de arranque lento usan solo el trabajo del script, no la espera a `DOMContentLoaded`.
+- **Conexión**: el login se escapa antes de entrar en el `innerHTML` del panel.
+### Tests
+- 309 unitarios + 112 de navegador.
+
 ## 2.4.1 — 2026-12-05
 
 ### Mejora
