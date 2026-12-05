@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.3 — 2026-12-05
+
+### Corrección
+- **Buscador de chat en tema claro**: deja de usar colores fijos oscuros y usa los tokens de Twitch; la barra, el input, el contador y el borde de coincidencia se adaptan al tema.
+- **Badge de viewer analytics**: usa el texto del tema y verdes/rojos con más contraste en claro.
+- Test de navegador nuevo para comprobar los colores en ambos temas.
+### Tests
+- 309 unitarios + 113 de navegador.
+
 ## 2.4.2 — 2026-12-05
 
 ### Corrección
