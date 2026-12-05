@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 7,
-  "note": "Selectores vivos verificados en twitch.tv (dic. 2026): raíz de chat, side-nav y menú de pausa. Los candidatos repetidos se deduplican.",
+  "revision": 8,
+  "note": "Selectores vivos verificados en twitch.tv (dic. 2026): raíz de chat, side-nav y menú de pausa. Los candidatos repetidos se deduplican y las cards usan primero la clase viva.",
   "selectors": {
     "chat.container": [
       "[data-test-selector=\"chat-scrollable-area__message-container\"]",
@@ -34,8 +34,8 @@
       "[data-a-target=\"side-nav-bar\"]"
     ],
     "sideNav.card": [
-      "[data-a-target=\"side-nav-card\"]",
-      ".side-nav-card"
+      ".side-nav-card",
+      "[data-a-target=\"side-nav-card\"]"
     ],
     "sideNav.link": [
       ".side-nav-card a",
