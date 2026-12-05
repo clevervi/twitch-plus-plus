@@ -1,6 +1,6 @@
 {
   "name": "twitch-plus-plus",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Streamline — userscript modular para Twitch: OLED, sidebar, chat, analítica de viewers, auto Channel Points y pausa de chat.",
   "type": "module",
   "license": "MIT",

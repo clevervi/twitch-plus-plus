@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.4.0 — 2026-12-05
+
+### Marca
+- El proyecto pasa de **Twitch++** a **Streamline**: el nombre anterior se confundía con la plataforma y el monograma `++` ya no representaba el panel.
+- Nuevo icono de doble chevrón blanco sobre morado en Tampermonkey, menú de usuario, cabecera del panel y FAB.
+- Se mantienen las URLs, el package, las clases internas `twpp` y la API `TwitchPP`.
+### Instalación
+- Tampermonkey identifica los scripts por `@name` + `@namespace`: hay que desinstalar Twitch++ una vez e instalar Streamline.
+- A partir de ahí, el mismo `@updateURL` sigue funcionando con normalidad.
+### Tests
+- 307 unitarios + 111 de navegador.
+
 ## 2.3.0 — 2026-12-05
 
 ### Mejora
