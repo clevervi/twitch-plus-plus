@@ -167,24 +167,32 @@ defineFeature({
   css: `
     %SCOPE% .twpp-search {
       display: flex; align-items: center; gap: 6px;
-      padding: 6px 8px; background: #0e0e0e; border-bottom: 1px solid #1b1b1b;
+      padding: 6px 8px;
+      background: var(--color-background-alt, #18181b);
+      border-bottom: 1px solid var(--color-border-base, #1b1b1b);
     }
     %SCOPE% .twpp-search-input {
       flex: 1; min-width: 0; padding: 5px 8px;
-      background: #060606; color: #efeff1;
-      border: 1px solid #2a2a2d; border-radius: 6px;
-      font-size: 12px; outline: none; font-family: inherit;
+      background: var(--color-background-input, #0e0e0e);
+      color: var(--color-text-base, #efeff1);
+      border: 1px solid var(--color-border-base, #2a2a2d);
+      border-radius: 6px; font-size: 12px; outline: none; font-family: inherit;
     }
-    %SCOPE% .twpp-search-input:focus { border-color: #9147ff; }
+    %SCOPE% .twpp-search-input::placeholder { color: var(--color-text-alt-2, #adadb8); }
+    %SCOPE% .twpp-search-input:focus { border-color: var(--color-border-input-focus, #9147ff); }
     %SCOPE% .twpp-search-count {
-      font-size: 11px; color: #adadb8;
+      font-size: 11px; color: var(--color-text-alt-2, #adadb8);
       font-variant-numeric: tabular-nums; min-width: 38px; text-align: right;
     }
     %SCOPE% .twpp-search button {
-      background: transparent; color: #adadb8; border: none; cursor: pointer;
-      padding: 2px 6px; font-size: 12px; border-radius: 4px; line-height: 1;
+      background: transparent; color: var(--color-text-alt-2, #adadb8);
+      border: none; cursor: pointer; padding: 2px 6px; font-size: 12px;
+      border-radius: 4px; line-height: 1;
     }
-    %SCOPE% .twpp-search button:hover { background: #1f1f23; color: #efeff1; }
+    %SCOPE% .twpp-search button:hover {
+      background: var(--color-background-interactable-hover, #1f1f23);
+      color: var(--color-text-base, #efeff1);
+    }
     %SCOPE% .twpp-chat-hidden { display: none !important; }
     %SCOPE% .twpp-chat-dim { opacity: .2 !important; }
     %SCOPE% .twpp-chat-match {
@@ -193,6 +201,29 @@ defineFeature({
       padding-left: 4px !important;
     }
     %SCOPE% .twpp-chat-current { box-shadow: inset 2px 0 0 #00d4aa !important; }
+
+    %SCOPE%.tw-root--theme-light .twpp-search {
+      background: var(--color-background-alt, #f7f7f8);
+      border-bottom-color: var(--color-border-base, #d8d8de);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-search-input {
+      background: var(--color-background-input, #ffffff);
+      color: var(--color-text-base, #0e0e10);
+      border-color: var(--color-border-base, #d8d8de);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-search-count { color: var(--color-text-alt-2, #53535f); }
+    %SCOPE%.tw-root--theme-light .twpp-search button { color: var(--color-text-alt-2, #53535f); }
+    %SCOPE%.tw-root--theme-light .twpp-search button:hover {
+      background: var(--color-background-interactable-hover, #e6e6ea);
+      color: var(--color-text-base, #0e0e10);
+    }
+    %SCOPE%.tw-root--theme-light .twpp-chat-match {
+      background: rgba(0, 122, 99, .10) !important;
+      border-left-color: #007a63 !important;
+    }
+    %SCOPE%.tw-root--theme-light .twpp-chat-current {
+      box-shadow: inset 2px 0 0 #007a63 !important;
+    }
   `,
   tick() {
     if (!ensureUI()) return;
