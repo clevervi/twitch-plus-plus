@@ -32,7 +32,7 @@ const AYUDANTE = () => {
  * `documentStart` inyecta el bundle antes de que exista <html>, como
  * Tampermonkey con `@run-at document-start`.
  */
-export async function arrancar({ documentStart = false } = {}) {
+export async function arrancar({ documentStart = false, latest = null } = {}) {
   const fixture = readFileSync(FIXTURE, 'utf8');
   const bundle = readFileSync(BUNDLE, 'utf8');
 
@@ -52,7 +52,8 @@ export async function arrancar({ documentStart = false } = {}) {
     // para todo, el bundle se leería a sí mismo y la página se llenaría de
     // copias de la fixture.
     if (ruta.request().resourceType() !== 'document') {
-      return ruta.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      const body = latest && url.includes('/dist/latest.json') ? JSON.stringify(latest) : '{}';
+      return ruta.fulfill({ status: 200, contentType: 'application/json', body });
     }
     return ruta.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fixture });
   });

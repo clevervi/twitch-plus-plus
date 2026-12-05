@@ -60,6 +60,7 @@ let chatObserver = null;
 let menuPolling = false;
 let menuEntryAvailable = false;
 let themeObserver = null;
+let pendingUpdate = null;
 
 const NODE = {
   panel: 'panel',
@@ -69,6 +70,10 @@ const NODE = {
   preset: 'preset',
   body: 'body',
   empty: 'empty',
+  update: 'update',
+  updateVersion: 'update-version',
+  updateInstall: 'update-install',
+  updateClose: 'update-close',
   note: 'note',
   pause: 'pause',
   close: 'close',
@@ -386,6 +391,13 @@ function build() {
               .join('')}
           </select>
         </div>
+        <div class="update" id="update" hidden>
+          <span class="update-text">Nueva versión <b id="update-version"></b> disponible</span>
+          <span class="update-actions">
+            <button class="update-install" id="update-install" type="button">Instalar</button>
+            <button class="update-close" id="update-close" type="button" aria-label="Descartar aviso de actualización">×</button>
+          </span>
+        </div>
         <div class="body" id="body">${sectionsHtml()}</div>
         <div class="note" id="note" role="status" hidden></div>
         <div class="actions">
@@ -412,6 +424,7 @@ function build() {
   scheduleIdle();
 
   observeTheme();
+  renderUpdateNotice();
   attachUserMenu({
     onOpen: () => togglePanel(true),
     onAvailability: setMenuEntryAvailable,
@@ -696,6 +709,11 @@ function bind() {
   });
 
   node('close').addEventListener('click', () => togglePanel(false));
+  node('updateInstall').addEventListener('click', () => {
+    installUpdate();
+    dismissUpdate();
+  });
+  node('updateClose').addEventListener('click', dismissUpdate);
 
   shadow.addEventListener('change', (event) => {
     const toggle = event.target.closest('input[type="checkbox"][data-key]');
@@ -970,6 +988,30 @@ function renderCatalogNote() {
   el.hidden = !mostrar;
 }
 
+function renderUpdateNotice() {
+  if (!shadow) return;
+  const banner = node('update');
+  if (!banner) return;
+  banner.hidden = !pendingUpdate;
+  if (pendingUpdate) {
+    const version = node('updateVersion');
+    if (version) version.textContent = pendingUpdate.latest;
+  }
+}
+
+/** Muestra la versión nueva sin esperar a que el usuario abra Avanzado. */
+export function showUpdate(result) {
+  if (!result?.latest) return;
+  pendingUpdate = { latest: String(result.latest), notes: String(result.notes || '') };
+  renderUpdateNotice();
+  toast(`Nueva versión ${pendingUpdate.latest} disponible`);
+}
+
+function dismissUpdate() {
+  pendingUpdate = null;
+  renderUpdateNotice();
+}
+
 function runExport() {
   const json = exportJSON();
   if (navigator.clipboard?.writeText) {
@@ -1061,6 +1103,7 @@ export const UI = {
   togglePanel,
   isOpen,
   renderCatalogNote,
+  showUpdate,
   setMenuEntryAvailable,
   checkOnStartup: shouldCheck,
 };
