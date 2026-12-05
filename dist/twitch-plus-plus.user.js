@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Streamline
 // @namespace    https://github.com/clevervi
-// @version      2.4.1
+// @version      2.4.2
 // @description  Streamline — panel modular para Twitch: OLED, sidebar, chat, analítica de viewers, auto Channel Points y pausa de chat.
 // @author       clevervi
 // @license      MIT
@@ -1508,7 +1508,7 @@ return {
 /* ---- src/core/version.js ---- */
 const __m8 = (function () {
 /** Sustituido en build. Fuente única de verdad: package.json + header del userscript. */
-const VERSION = '2.4.1';
+const VERSION = '2.4.2';
 const REPO_URL = 'https://github.com/clevervi/twitch-plus-plus';
 const RAW_URL = 'https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main';
 const BRANCH = 'main';

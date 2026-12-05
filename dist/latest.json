@@ -1,7 +1,7 @@
 {
-  "version": "2.4.1",
+  "version": "2.4.2",
   "script": "https://raw.githubusercontent.com/clevervi/twitch-plus-plus/main/dist/twitch-plus-plus.user.js",
   "homepage": "https://github.com/clevervi/twitch-plus-plus",
-  "publishedAt": "2026-12-05T03:59:09.816Z",
-  "notes": "Mejora\n**Aviso de actualización al arrancar**: si hay una versión nueva, el panel muestra un banner con el número de versión y un botón **Instalar**, y sale un toast aunque el panel esté cerrado.\nEl banner se puede descartar y no depende de abrir Avanzado.\nTests\n307 unitarios + 112 de navegador."
+  "publishedAt": "2026-12-05T06:28:15.312Z",
+  "notes": "Corrección\n**Diagnóstico contextual**: `chat.line`, `chat.username` y `viewerCount` ya no aparecen como rotos en canales offline; en `m.twitch.tv` tampoco se exigen los selectores de escritorio.\n**Arranque medido de verdad**: `bootReport` separa `waitMs`, `stylesMs`, `uiMs` y `scriptMs`. El presupuesto de 150 ms y el aviso de arranque lento usan solo el trabajo del script, no la espera a `DOMContentLoaded`.\n**Conexión**: el login se escapa antes de entrar en el `innerHTML` del panel.\nTests\n309 unitarios + 112 de navegador."
 }
