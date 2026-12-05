@@ -48,7 +48,7 @@ export function probe({ ticks = 2, root = document, dryRun = true } = {}) {
     }));
 
     const selectors = selectorReport(root);
-    const requiredSelectors = selectors.filter((row) => !row.optional);
+    const requiredSelectors = selectors.filter((row) => row.required);
     const errors = trackedErrors().slice(before);
     const evaluadas = features.filter((feature) => !feature.skipped);
 

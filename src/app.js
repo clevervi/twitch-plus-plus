@@ -87,8 +87,13 @@ const BOOT_BUDGET_MS = 150;
 
 export const bootReport = {
   startedAt: 0,
+  readyAt: 0,
   completedAt: 0,
   durationMs: 0,
+  waitMs: 0,
+  stylesMs: 0,
+  uiMs: 0,
+  scriptMs: 0,
   budgetMs: BOOT_BUDGET_MS,
   slow: false,
   stages: {
@@ -139,17 +144,22 @@ function whenDocumentRoot(callback) {
 function startAfterRoot() {
   // Capa 1: todo lo que no necesita <body>. Se ejecuta en document-start para
   // que el CSS esté en la página antes de que Twitch pinte el tema claro.
+  const stylesStart = Date.now();
   try {
     bootStyles();
     bootReport.stages.styles.ok = true;
   } catch (error) {
+    bootReport.stylesMs = Date.now() - stylesStart;
     bootReport.stages.styles.error = String(error?.message || error);
     reportBootFailure('estilos', error);
     return;
   }
+  bootReport.stylesMs = Date.now() - stylesStart;
 
   // Capa 2: UI y scheduler, cuando ya existe el DOM.
   ready(() => {
+    const uiStart = Date.now();
+    bootReport.readyAt = uiStart;
     try {
       startScheduler();
       // Twitch rehace el botón de pausa y puede pausar el chat por su cuenta.
@@ -160,9 +170,15 @@ function startAfterRoot() {
       UI.renderCatalogNote();
       bootReport.stages.ui.ok = true;
       bootReport.completedAt = Date.now();
+      bootReport.waitMs = bootReport.readyAt - bootReport.startedAt;
+      bootReport.uiMs = bootReport.completedAt - uiStart;
       bootReport.durationMs = bootReport.completedAt - bootReport.startedAt;
-      bootReport.slow = bootReport.durationMs > bootReport.budgetMs;
-      registrarArranque(bootReport.durationMs);
+      // El presupuesto mide trabajo del script, no la espera a que Twitch
+      // termine de parsear el documento. Antes incluía DOMContentLoaded y
+      // marcaba "lento" un arranque que solo estaba esperando a la página.
+      bootReport.scriptMs = bootReport.stylesMs + bootReport.uiMs;
+      bootReport.slow = bootReport.scriptMs > bootReport.budgetMs;
+      registrarArranque(bootReport.scriptMs);
 
       if (typeof performance !== 'undefined' && performance.mark) {
         try {
@@ -174,7 +190,10 @@ function startAfterRoot() {
       }
 
       if (bootReport.slow) {
-        warn(`arranque lento: ${bootReport.durationMs}ms (presupuesto: ${bootReport.budgetMs}ms)`);
+        warn(
+          `arranque lento: ${bootReport.scriptMs}ms de script ` +
+            `(espera de DOM: ${bootReport.waitMs}ms, presupuesto: ${bootReport.budgetMs}ms)`,
+        );
       }
 
       onIdle(networkTasks);

@@ -138,7 +138,7 @@
           '<span>errores <b class="' + (data.errors.length ? 'bad' : 'ok') + '">' + data.errors.length + '</b></span>';
 
         const brokenFeatures = data.features.filter((f) => f.errors > 0);
-        const brokenSelectors = data.selectors.filter((row) => !row.ok && !row.optional);
+        const brokenSelectors = data.selectors.filter((row) => !row.ok && row.required);
 
         let html = '';
         if (brokenFeatures.length) html += table('Features con errores', ['feature', 'errores'], brokenFeatures.map((f) => row([f.id, String(f.errors)])));
@@ -151,7 +151,7 @@
         html += table('Features', ['id', 'activa', 'con tick', 'bloqueada', 'omitida', 'errores'], data.features.map((f) => row([f.id, tick(f.active), dash(f.hasTick), tick(f.blocked), tick(f.skipped), String(f.errors)])));
         html += table('Selectores', ['clave', 'ok', 'selector que funciona', 'candidatos'], data.selectors.map((r) => row([
           r.key,
-          r.ok ? tick(true) : r.optional ? '<span class="dim">opcional</span>' : tick(false),
+          r.ok ? tick(true) : r.required ? tick(false) : '<span class="dim">opcional</span>',
           r.candidato || '—',
           String(r.total),
         ])));
@@ -170,7 +170,7 @@
         for (const f of data.features)
           lines.push(`feature ${f.id}: ${f.errors ? 'ERRORES ' + f.errors : 'ok'}${f.blocked ? ' (bloqueada)' : ''}${f.skipped ? ' (omitida: efectos reales)' : ''}`);
         for (const r of data.selectors)
-          lines.push(`selector ${r.key}: ${r.ok ? 'ok (' + (r.candidato || '—') + ')' : r.optional ? 'opcional sin resolver' : 'SIN RESOLVER'}`);
+          lines.push(`selector ${r.key}: ${r.ok ? 'ok (' + (r.candidato || '—') + ')' : r.required ? 'SIN RESOLVER' : 'opcional sin resolver'}`);
         for (const e of data.errors) lines.push(`error ${e.scope}: ${e.message}`);
         return lines.join('\n');
       }

@@ -1058,7 +1058,7 @@ async function runConnectivityCheck() {
   // únicamente quería saber si la conexión funcionaba. Para copiarlo está el
   // botón Diagnóstico, que sí lo dice.
   setNote(
-    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`,
+    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login ? escapeHtml(login) : 'no detectada'}`,
   );
   toast(gql && twitch ? 'Conexión correcta' : 'Hay fallos de conexión');
   if (button) button.disabled = false;

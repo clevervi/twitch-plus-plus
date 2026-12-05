@@ -92,4 +92,8 @@ test('diagnostics.boot() expone el estado y mediciones del arranque', () => {
   assert.ok(typeof boot.stages === 'object', 'stages es un objeto');
   assert.equal(typeof boot.budgetMs, 'number');
   assert.equal(typeof boot.durationMs, 'number');
+  assert.equal(typeof boot.scriptMs, 'number');
+  assert.equal(typeof boot.waitMs, 'number');
+  assert.equal(typeof boot.stylesMs, 'number');
+  assert.equal(typeof boot.uiMs, 'number');
 });

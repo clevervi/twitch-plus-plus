@@ -442,6 +442,7 @@ const BASE = {
   ],
   'player': ['[data-a-target="video-player"]', '.video-player', '.persistent-player'],
   'topNav': ['[data-a-target="top-nav-container"]', '.top-nav'],
+  'offline': ['[class*="channel-status-info--offline"]'],
   'viewerCount': [
     'strong[data-a-target="animated-channel-viewers-count"]',
     '[data-test-selector="viewer-count"]',
@@ -498,7 +499,44 @@ const OPTIONAL = new Set([
   'upNext',
   'stories',
   'userMenu',
+  'offline',
 ]);
+
+// En móvil Twitch no monta la sidebar ni el player de escritorio. Esos
+// selectores no están rotos: simplemente no forman parte de esa página.
+const MOBILE_HOST = /^m\.twitch\.tv$/i;
+const MOBILE_OPTIONAL = new Set([
+  'chat.container',
+  'chat.line',
+  'chat.username',
+  'chat.input',
+  'sideNav.root',
+  'sideNav.card',
+  'sideNav.group',
+  'sideNav.more',
+  'sideNav.link',
+  'player',
+  'topNav',
+  'viewerCount',
+]);
+
+// Un canal offline no tiene mensajes ni contador de viewers. Marcarlos como
+// rotos hacía que el diagnóstico pareciera averiado en canales desconectados.
+const OFFLINE_OPTIONAL = new Set(['chat.line', 'chat.username', 'viewerCount']);
+
+function contextoDe(root) {
+  return {
+    movil: MOBILE_HOST.test(String(globalThis.location?.hostname || '')),
+    offline: !!select('offline', root, { track: false }),
+  };
+}
+
+function requeridoEnContexto(key, contexto) {
+  if (OPTIONAL.has(key)) return false;
+  if (contexto.movil && MOBILE_OPTIONAL.has(key)) return false;
+  if (contexto.offline && OFFLINE_OPTIONAL.has(key)) return false;
+  return true;
+}
 
 const MAX_CANDIDATES = 8;
 const MAX_LENGTH = 300;
@@ -727,8 +765,11 @@ function snapshot() {
  * cuántos elementos encuentra cuando encuentra.
  */
 function selectorReport(root = document) {
+  const contexto = contextoDe(root);
   return [...state.keys()].map((key) => {
     const entry = state.get(key);
+    const optional = OPTIONAL.has(key);
+    const required = requeridoEnContexto(key, contexto);
     const porCandidato = list(key).map((selector) => {
       const registro = salud.get(key)?.get(selector);
       let resuelve = false;
@@ -757,7 +798,8 @@ function selectorReport(root = document) {
     return {
       key,
       ok: porCandidato.some((c) => c.resuelve),
-      optional: OPTIONAL.has(key),
+      optional,
+      required,
       candidato: elegido?.selector ?? null,
       total: porCandidato.length,
       remoto: entry.remote.length,
@@ -771,7 +813,7 @@ function selectorReport(root = document) {
  * `claimBonus` ausente no es un fallo, es que no hay bonus que reclamar.
  */
 function brokenSelectors(root = document) {
-  return selectorReport(root).filter((row) => !row.ok && !row.optional);
+  return selectorReport(root).filter((row) => !row.ok && row.required);
 }
 
 /** Claves cuyo candidato ganador es remoto, para ver qué ha cambiado de golpe. */
@@ -2127,7 +2169,7 @@ function probe({ ticks = 2, root = document, dryRun = true } = {}) {
     }));
 
     const selectors = selectorReport(root);
-    const requiredSelectors = selectors.filter((row) => !row.optional);
+    const requiredSelectors = selectors.filter((row) => row.required);
     const errors = trackedErrors().slice(before);
     const evaluadas = features.filter((feature) => !feature.skipped);
 
@@ -7833,7 +7875,7 @@ async function runConnectivityCheck() {
   // únicamente quería saber si la conexión funcionaba. Para copiarlo está el
   // botón Diagnóstico, que sí lo dice.
   setNote(
-    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login || 'no detectada'}`,
+    `Conexión: ${online ? 'online' : 'offline'} · Twitch: ${twitch ? 'ok' : 'falla'} · GQL: ${gql ? 'ok' : 'falla'} · Brave: ${brave ? 'sí' : 'no'} · sesión: ${login ? escapeHtml(login) : 'no detectada'}`,
   );
   toast(gql && twitch ? 'Conexión correcta' : 'Hay fallos de conexión');
   if (button) button.disabled = false;
@@ -8007,8 +8049,13 @@ const BOOT_BUDGET_MS = 150;
 
 const bootReport = {
   startedAt: 0,
+  readyAt: 0,
   completedAt: 0,
   durationMs: 0,
+  waitMs: 0,
+  stylesMs: 0,
+  uiMs: 0,
+  scriptMs: 0,
   budgetMs: BOOT_BUDGET_MS,
   slow: false,
   stages: {
@@ -8059,17 +8106,22 @@ function whenDocumentRoot(callback) {
 function startAfterRoot() {
   // Capa 1: todo lo que no necesita <body>. Se ejecuta en document-start para
   // que el CSS esté en la página antes de que Twitch pinte el tema claro.
+  const stylesStart = Date.now();
   try {
     bootStyles();
     bootReport.stages.styles.ok = true;
   } catch (error) {
+    bootReport.stylesMs = Date.now() - stylesStart;
     bootReport.stages.styles.error = String(error?.message || error);
     reportBootFailure('estilos', error);
     return;
   }
+  bootReport.stylesMs = Date.now() - stylesStart;
 
   // Capa 2: UI y scheduler, cuando ya existe el DOM.
   ready(() => {
+    const uiStart = Date.now();
+    bootReport.readyAt = uiStart;
     try {
       startScheduler();
       // Twitch rehace el botón de pausa y puede pausar el chat por su cuenta.
@@ -8080,9 +8132,15 @@ function startAfterRoot() {
       UI.renderCatalogNote();
       bootReport.stages.ui.ok = true;
       bootReport.completedAt = Date.now();
+      bootReport.waitMs = bootReport.readyAt - bootReport.startedAt;
+      bootReport.uiMs = bootReport.completedAt - uiStart;
       bootReport.durationMs = bootReport.completedAt - bootReport.startedAt;
-      bootReport.slow = bootReport.durationMs > bootReport.budgetMs;
-      registrarArranque(bootReport.durationMs);
+      // El presupuesto mide trabajo del script, no la espera a que Twitch
+      // termine de parsear el documento. Antes incluía DOMContentLoaded y
+      // marcaba "lento" un arranque que solo estaba esperando a la página.
+      bootReport.scriptMs = bootReport.stylesMs + bootReport.uiMs;
+      bootReport.slow = bootReport.scriptMs > bootReport.budgetMs;
+      registrarArranque(bootReport.scriptMs);
 
       if (typeof performance !== 'undefined' && performance.mark) {
         try {
@@ -8094,7 +8152,10 @@ function startAfterRoot() {
       }
 
       if (bootReport.slow) {
-        warn(`arranque lento: ${bootReport.durationMs}ms (presupuesto: ${bootReport.budgetMs}ms)`);
+        warn(
+          `arranque lento: ${bootReport.scriptMs}ms de script ` +
+            `(espera de DOM: ${bootReport.waitMs}ms, presupuesto: ${bootReport.budgetMs}ms)`,
+        );
       }
 
       onIdle(networkTasks);

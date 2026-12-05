@@ -142,6 +142,45 @@ test('brokenSelectors solo lista las claves que no resuelven', () => {
   assert.equal(report.every((row) => row.ok === false), true);
 });
 
+test('un canal offline no marca mensajes ni viewers como rotos', () => {
+  resetHealth();
+  const offline = root({
+    '[class*="channel-status-info--offline"]': {},
+    '[data-test-selector="chat-scrollable-area__message-container"]': {},
+    '[data-a-target="chat-input"]': {},
+  });
+  const claves = brokenSelectors(offline).map((row) => row.key);
+  for (const key of ['chat.line', 'chat.username', 'viewerCount']) {
+    assert.equal(claves.includes(key), false, `${key} no debería ser un fallo en offline`);
+  }
+});
+
+test('en móvil no exige los selectores de la interfaz de escritorio', () => {
+  resetHealth();
+  const anterior = globalThis.location;
+  globalThis.location = { hostname: 'm.twitch.tv' };
+  try {
+    const claves = brokenSelectors(root({})).map((row) => row.key);
+    for (const key of [
+      'chat.container',
+      'chat.line',
+      'chat.username',
+      'chat.input',
+      'sideNav.root',
+      'sideNav.card',
+      'sideNav.link',
+      'player',
+      'topNav',
+      'viewerCount',
+    ]) {
+      assert.equal(claves.includes(key), false, `${key} no debería exigirse en móvil`);
+    }
+  } finally {
+    if (anterior === undefined) delete globalThis.location;
+    else globalThis.location = anterior;
+  }
+});
+
 test('selectAll también deja constancia cuando no encuentra nada', () => {
   resetHealth();
   selectAll('viewerCount', root({}));

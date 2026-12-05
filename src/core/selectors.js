@@ -54,6 +54,7 @@ const BASE = {
   ],
   'player': ['[data-a-target="video-player"]', '.video-player', '.persistent-player'],
   'topNav': ['[data-a-target="top-nav-container"]', '.top-nav'],
+  'offline': ['[class*="channel-status-info--offline"]'],
   'viewerCount': [
     'strong[data-a-target="animated-channel-viewers-count"]',
     '[data-test-selector="viewer-count"]',
@@ -110,7 +111,44 @@ const OPTIONAL = new Set([
   'upNext',
   'stories',
   'userMenu',
+  'offline',
 ]);
+
+// En móvil Twitch no monta la sidebar ni el player de escritorio. Esos
+// selectores no están rotos: simplemente no forman parte de esa página.
+const MOBILE_HOST = /^m\.twitch\.tv$/i;
+const MOBILE_OPTIONAL = new Set([
+  'chat.container',
+  'chat.line',
+  'chat.username',
+  'chat.input',
+  'sideNav.root',
+  'sideNav.card',
+  'sideNav.group',
+  'sideNav.more',
+  'sideNav.link',
+  'player',
+  'topNav',
+  'viewerCount',
+]);
+
+// Un canal offline no tiene mensajes ni contador de viewers. Marcarlos como
+// rotos hacía que el diagnóstico pareciera averiado en canales desconectados.
+const OFFLINE_OPTIONAL = new Set(['chat.line', 'chat.username', 'viewerCount']);
+
+function contextoDe(root) {
+  return {
+    movil: MOBILE_HOST.test(String(globalThis.location?.hostname || '')),
+    offline: !!select('offline', root, { track: false }),
+  };
+}
+
+function requeridoEnContexto(key, contexto) {
+  if (OPTIONAL.has(key)) return false;
+  if (contexto.movil && MOBILE_OPTIONAL.has(key)) return false;
+  if (contexto.offline && OFFLINE_OPTIONAL.has(key)) return false;
+  return true;
+}
 
 const MAX_CANDIDATES = 8;
 const MAX_LENGTH = 300;
@@ -339,8 +377,11 @@ export function snapshot() {
  * cuántos elementos encuentra cuando encuentra.
  */
 export function selectorReport(root = document) {
+  const contexto = contextoDe(root);
   return [...state.keys()].map((key) => {
     const entry = state.get(key);
+    const optional = OPTIONAL.has(key);
+    const required = requeridoEnContexto(key, contexto);
     const porCandidato = list(key).map((selector) => {
       const registro = salud.get(key)?.get(selector);
       let resuelve = false;
@@ -369,7 +410,8 @@ export function selectorReport(root = document) {
     return {
       key,
       ok: porCandidato.some((c) => c.resuelve),
-      optional: OPTIONAL.has(key),
+      optional,
+      required,
       candidato: elegido?.selector ?? null,
       total: porCandidato.length,
       remoto: entry.remote.length,
@@ -383,7 +425,7 @@ export function selectorReport(root = document) {
  * `claimBonus` ausente no es un fallo, es que no hay bonus que reclamar.
  */
 export function brokenSelectors(root = document) {
-  return selectorReport(root).filter((row) => !row.ok && !row.optional);
+  return selectorReport(root).filter((row) => !row.ok && row.required);
 }
 
 /** Claves cuyo candidato ganador es remoto, para ver qué ha cambiado de golpe. */
